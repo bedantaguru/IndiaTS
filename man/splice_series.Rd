@@ -4,7 +4,15 @@
 \alias{splice_series}
 \title{Splice Time Series Across Different Price Bases}
 \usage{
-splice_series(tdl, target_price_basis = NULL, ...)
+splice_series(
+  tdl,
+  target_price_basis = NULL,
+  splice_method = c("linking_factor", "growth_preserving"),
+  growth_anchor = c("growth_rate", "momentum"),
+  mean_type = c("auto", "GM", "AM"),
+  points_to_take = Inf,
+  ...
+)
 }
 \arguments{
 \item{tdl}{A time-series data object (e.g., \code{tdf_long} or \code{tdf_long_list}).}
@@ -13,8 +21,6 @@ splice_series(tdl, target_price_basis = NULL, ...)
 should be retained as the benchmark (usually the newer base year). If left
 as \code{NULL}, the function automatically defaults to the price basis that
 contains the most recent time period.}
-
-\item{...}{Additional arguments passed to specific methods.}
 
 \item{splice_method}{Character. The mathematical approach used to join the series.
 Either \code{"linking_factor"} (default) or \code{"growth_preserving"}.}
@@ -27,6 +33,12 @@ or \code{"momentum"}. Note that using \code{"momentum"} requires continuous peri
 Determines how the average linking factor is calculated across the overlapping
 periods. Options are \code{"auto"} (default, switches based on data properties),
 \code{"GM"} (Geometric Mean), or \code{"AM"} (Arithmetic Mean).}
+
+\item{points_to_take}{Numeric. Maximum number of non-missing linking factors
+used to calculate the average linking factor. Defaults to \code{Inf}, which uses
+all available observations. Applicable only to \code{"linking_factor"}.}
+
+\item{...}{Additional arguments passed to specific methods.}
 
 \item{return_diagnostics}{Logical. If \code{TRUE} and using the \code{"linking_factor"}
 method, returns a list containing diagnostic dataframes (e.g., benchmark

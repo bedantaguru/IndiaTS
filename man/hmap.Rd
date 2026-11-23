@@ -20,129 +20,201 @@ hmap(
   prune_data = FALSE,
   sync_data = FALSE,
   resync_data = FALSE,
+  prune_to_common_granular_disaggregation_group = FALSE,
+  add_disaggregation_group_rank = FALSE,
   set_settings = list(),
   get_settings = NULL,
   missing_summary = FALSE,
   extract_from_tdf = FALSE,
   extract_from_tdf_and_convert_to_long = FALSE,
+  transfer_names = FALSE,
+  transfer_names_mapping = NULL,
   ...
 )
 }
 \arguments{
-\item{tdl}{A long-format time-series data frame containing an \code{hmap} attribute.}
+\item{tdl}{A long-format time-series data frame containing an \code{hmap} attribute.
+Wide-format \code{tdf} objects support direct map retrieval, weight retrieval,
+weight validation, and hierarchy extraction via \code{extract_from_tdf}.
+Other hierarchy operations require conversion to \code{tdl}.}
 
-\item{check_weight}{Logical. Validates if the currently attached weights are structurally correct.}
+\item{check_weight}{Logical. If \code{TRUE}, validates whether the attached
+aggregation weights are structurally consistent with the hierarchy map.
+Returns a single logical value.}
 
-\item{weight}{Logical. Return the currently attached aggregation weights (\code{wtd}).}
+\item{weight}{Logical. If \code{TRUE}, returns the currently attached aggregation
+weights (\code{wtd}). If the \code{normalise_wtd} setting is enabled, the returned
+weights are normalised within each parent and parent-disaggregation-group
+combination.}
 
-\item{retrieve_weight}{Logical. Estimate aggregation weights using OLS
-regressions between parent and child series.}
+\item{retrieve_weight}{Logical. If \code{TRUE}, estimates aggregation weights
+using OLS regressions between parent and child series across the hierarchy.
+Additional estimation options can be supplied through \code{...}.}
 
 \item{add_weight}{A data frame of custom weights to attach. Required columns:
 \code{meta.name}, \code{meta.parent}, \code{wtd}, \code{meta.disaggregation_group}, and
-\code{meta.parent_disaggregation_group}.}
+\code{meta.parent_disaggregation_group}. Weights that do not match the available
+data and hierarchy are filtered out.}
 
-\item{normalise_weight}{Logical. If \code{TRUE}, normalizes weights (so they sum to 1) when applying via \code{add_weight}.}
+\item{normalise_weight}{Logical. If \code{TRUE}, enables normalisation of weights
+when applying them via \code{add_weight}. The setting is stored in the hierarchy
+map and applied when retrieving weights via \code{weight = TRUE}.}
 
-\item{get_stat}{Logical. Return hierarchy statistics, including parent-child
-mappings and waterfalls.}
+\item{get_stat}{Logical. If \code{TRUE}, returns hierarchy statistics, including
+parent-child mappings, waterfalls, and disaggregation-group ranks.}
 
 \item{detect_disaggregation_group}{Character vector of series names. Returns
-the group with the highest coverage of the supplied names.}
+the best-matching disaggregation group for the supplied names. Matching
+considers coverage, the number of matched names, and hierarchy rank.}
 
-\item{add}{A data frame of new mappings, a two-sided formula, a vector of formulas,
-or a named list of formulas to merge into \code{hmap}.}
+\item{add}{A data frame of new hierarchy mappings, a two-sided formula, a
+vector of formulas, or a named list of formulas. Data-frame mappings are
+merged into the existing hierarchy. Formula-based additions define
+parent-child relationships, with the LHS specifying the parent and the RHS
+specifying its components. A named list can specify multiple new
+disaggregation groups.}
 
-\item{set}{A data frame that completely replaces the existing \code{hmap}.}
+\item{set}{A non-empty data frame that completely replaces the existing
+hierarchy map attached to \code{tdl}.}
 
-\item{compact}{Logical. Compact \code{tdl} and \code{hmap} by removing unmapped data.}
+\item{compact}{Logical. If \code{TRUE}, compacts the hierarchy map by retaining
+relevant disaggregation groups and mappings. The \code{data_filter} argument
+supplied through \code{...} determines whether the corresponding unmapped data
+are also removed from \code{tdl}.}
 
-\item{delete}{Logical. If \code{TRUE}, removes the \code{hmap} attribute entirely from \code{tdl}.}
+\item{delete}{Logical. If \code{TRUE}, removes the \code{hmap} attribute entirely
+from \code{tdl}.}
 
-\item{prune_data}{Logical. Reduce the \code{tdl} data frame to the bare minimum observations
-(lowest waterfall rank) required to aggregate up to main figures without redundancy.}
+\item{prune_data}{Logical. If \code{TRUE}, reduces the data to the most granular
+disaggregation group required by the hierarchy, within each time,
+release-tag, and price-basis combination.}
 
-\item{sync_data}{Logical. Aggregate and populate all disaggregation layers across
-the hierarchy using existing base components.}
+\item{sync_data}{Logical. If \code{TRUE}, aggregates existing component values
+and populates the hierarchy's disaggregation layers.}
 
-\item{resync_data}{Logical. Perform a complete data reset by first pruning
-(\code{prune_data = TRUE}) and then recalculating all layers (\code{sync_data = TRUE}).}
+\item{resync_data}{Logical. If \code{TRUE}, requests a complete data reset by
+pruning the data and recalculating the hierarchy's aggregation layers.}
 
-\item{set_settings}{A named list of settings to append or update in the \code{hmap} attributes.}
+\item{prune_to_common_granular_disaggregation_group}{Logical. If \code{TRUE},
+selects the most granular disaggregation group common across the relevant
+time, release-tag, and price-basis combinations.}
 
-\item{get_settings}{Character string specifying the setting name to retrieve.}
+\item{add_disaggregation_group_rank}{Logical. If \code{TRUE}, appends a
+\code{meta.disaggregation_group_rank} column identifying each group's position
+in the hierarchy, without pruning the data.}
 
-\item{missing_summary}{Logical. If \code{TRUE}, returns a data frame summarizing missing values across disaggregation layers and time periods.}
+\item{set_settings}{A named list of hierarchy settings to append or update.
+Existing settings with the same names are replaced; unnamed entries are
+ignored.}
 
-\item{extract_from_tdf}{Logical. If \code{TRUE} and \code{tdl} is actually a wide-format \code{tdf}, attempts to auto-discover the parent-child hierarchy map and weights (headline vs. splits).}
+\item{get_settings}{Character vector of setting names to retrieve.
+Returns the first requested setting found in the attached hierarchy
+settings.}
 
-\item{extract_from_tdf_and_convert_to_long}{Logical. If \code{TRUE}, paired with \code{extract_from_tdf}, returns the converted \code{tdl} object with the extracted \code{hmap} attached instead of just returning the extracted map.}
+\item{missing_summary}{Logical. If \code{TRUE}, returns a summary of missing
+observations across disaggregation groups and time periods, including
+information on partial missingness and series continuity for splicing.}
 
-\item{...}{Operation-specific arguments passed to underlying child functions.
-For \code{retrieve_weight}: \code{allow_discrepancy} (allow an OLS intercept),
-\code{rescale} (rescale weights to sum to 1), and \code{force} (continue when individual
-branches fail). For \code{compact}: \code{data_filter} (logical) controls whether
-orphaned data in \code{tdl} is actively removed alongside the compacted map.}
+\item{extract_from_tdf}{Logical. If \code{TRUE} and \code{tdl} is a wide-format \code{tdf},
+attempts to infer the hierarchy and aggregation weights automatically
+from the headline series and its components.}
+
+\item{extract_from_tdf_and_convert_to_long}{Logical. When used with
+\code{extract_from_tdf = TRUE}, returns the converted long-format \code{tdl} object
+with the inferred hierarchy and weights attached, instead of returning
+only the hierarchy map.}
+
+\item{transfer_names}{Logical. If \code{TRUE}, transfers names using the supplied
+\code{transfer_names_mapping} or the package's standard economic abbreviation
+dictionary when no custom mapping is supplied.}
+
+\item{transfer_names_mapping}{A custom name mapping used when
+\code{transfer_names = TRUE}. May be a named vector mapping existing names to
+replacement names, or a data frame containing \code{meta.name} and at least
+one replacement-name column. If multiple replacement-name columns are
+supplied, the first is used. If \code{NULL} or empty, the package dictionary
+is used.}
+
+\item{...}{Operation-specific arguments passed to underlying functions.
+For \code{retrieve_weight}: \code{allow_discrepancy} allows an OLS intercept,
+\code{rescale} rescales estimated weights when appropriate, and \code{force}
+allows estimation to continue when individual branches fail.
+For \code{compact}: \code{data_filter} controls whether unmapped data are removed
+from \code{tdl} alongside the compacted hierarchy. Defaults to \code{TRUE}.}
 }
 \value{
-Polymorphic output based on the requested operation:
+Output depends on the requested operation:
 \itemize{
-\item \strong{Default:} The \code{hmap} data frame.
-\item \strong{\code{check_weight}:} A boolean (\code{TRUE} / \code{FALSE}) validating structure.
-\item \strong{\code{weight} / \code{retrieve_weight}:} A data frame of current or estimated weights.
-\item \strong{\code{get_stat}:} A list containing \code{from_to_map} and \code{waterfalls}.
-\item \strong{\code{detect_disaggregation_group}:} Character string of the best-matching group.
-\item \strong{\code{add_weight} / \code{add} / \code{set} / \code{compact} / \code{delete} / \code{prune_data} / \code{sync_data} / \code{resync_data} / \code{set_settings}:} The modified \code{tdl} object.
-\item \strong{\code{get_settings}:} The requested setting value.
-\item \strong{\code{missing_summary}:} A data frame summarizing missing values.
-\item \strong{\code{extract_from_tdf}:} The extracted \code{hmap} data frame (or \code{tdl} object if \code{extract_from_tdf_and_convert_to_long} is \code{TRUE}).
+\item \strong{Default:} The attached hierarchy-map data frame.
+\item \strong{\code{check_weight}:} A logical value indicating whether the attached
+weights are structurally valid.
+\item \strong{\code{weight} / \code{retrieve_weight}:} A data frame of existing or
+estimated aggregation weights.
+\item \strong{\code{get_stat}:} A list containing \code{from_to_map}, \code{waterfalls},
+and \code{rank_info}.
+\item \strong{\code{detect_disaggregation_group}:} The name of the best-matching
+disaggregation group, or \code{NA} when no match is found.
+\item \strong{\code{missing_summary}:} A list containing missing-observation,
+partial-missingness, and series-continuity summaries.
+\item \strong{\code{extract_from_tdf}:} The inferred hierarchy map, or the converted
+\code{tdl} object when \code{extract_from_tdf_and_convert_to_long = TRUE}.
+\item \strong{\code{add_weight}, \code{add}, \code{set}, \code{compact}, \code{delete}, \code{prune_data},
+\code{sync_data}, \code{resync_data}, \code{set_settings}, and \code{transfer_names}:}
+The modified \code{tdl} object.
+\item \strong{\code{get_settings}:} The requested setting value, if found.
 }
 }
 \description{
 \code{hmap()} is the dispatcher for interacting with the hierarchy map (\code{hmap})
 attached to a long-format time-series data frame (\code{tdl}). It can extract
 the map, estimate or retrieve weights, inspect hierarchy structure, identify
-disaggregation groups, or modify/compact the hierarchy.
+disaggregation groups, transfer names, or modify and compact the hierarchy.
 }
 \details{
 \strong{Operation Priority:}
-\code{hmap()} evaluates exactly one operation per call in this priority order:
+\code{hmap()} evaluates at most one operation per call in the following priority:
 \code{check_weight} > \code{weight} > \code{retrieve_weight} > \code{add_weight} > \code{get_stat} >
 \code{detect_disaggregation_group} > \code{add} > \code{set} > \code{compact} > \code{delete} >
-\code{prune_data} > \code{sync_data} > \code{resync_data} > \code{set_settings} > \code{get_settings} >
-\code{missing_summary} > \code{extract_from_tdf}.
-If no operation is requested, it returns the raw hierarchy map attached to \code{tdl}.
+\code{prune_data} / \code{add_disaggregation_group_rank} /
+\code{prune_to_common_granular_disaggregation_group} > \code{sync_data} >
+\code{resync_data} > \code{set_settings} > \code{get_settings} > \code{missing_summary} >
+\code{extract_from_tdf} > \code{transfer_names}.
+If no operation is requested, the raw hierarchy map attached to \code{tdl}
+is returned.
+
+For wide-format \code{tdf} objects, the function checks the supplied arguments
+and rejects unsupported operations. Convert the object to \code{tdl} before
+using other hierarchy-management operations.
 
 \strong{Formula-Based Additions (\code{add}):}
-You can now easily define custom re-aggregations using formulas. You may pass a
-single formula, or you can provide a vector or named list of formulas. In these
-formulas, you can set the left-hand side (LHS) as the new parent series, and
-you can specify the existing child series on the right-hand side (RHS).
-For example, you may use:
+Formulas define a parent on the left-hand side (LHS) and its components
+on the right-hand side (RHS). Examples:
 \itemize{
-\item \strong{Single Formula:} \code{add = Parent ~ Child1 + Child2}
-\item \strong{Vector of Formulas:} \code{add = c(Parent1 ~ C1 + C2, Parent2 ~ C3 + C4)}
-\item \strong{Named List:} \code{add = list(custom_layer = Parent ~ C1 + C2)}
+\item \strong{Single formula:} \code{add = Parent ~ Child1 + Child2}
+\item \strong{Vector of formulas:} \code{add = c(Parent1 ~ C1 + C2, Parent2 ~ C3 + C4)}
+\item \strong{Named list:} \code{add = list(custom_layer = Parent ~ C1 + C2)}
 }
-If you supply unnamed formulas or formula vectors, the name of the new
-disaggregation group can simply be inferred from the LHS parent variable.
-You can also rely on the function to automatically map any unmentioned series
-in the target group to themselves, so you don't have to worry about data loss.
+For unnamed formulas, the disaggregation-group name can be inferred from
+the parent variable. Unmentioned series in the target group are mapped
+to themselves to preserve the existing mappings.
 
 \strong{Key Concepts:}
 \itemize{
-\item \strong{Weights:} Estimated via OLS. While the default regression drops the intercept,
-you may pass parameters like \code{allow_discrepancy} via \code{...} to include it. Low
-R-squared values trigger a warning of unreliable derivation.
-\item \strong{Waterfalls:} Ordered sequences of disaggregation groups used to safely
-traverse aggregation relationships.
-\item \strong{Compacting:} Updates the active hierarchy to only include relevant mappings.
-By default (\code{data_filter = TRUE}), orphaned data in \code{tdl} is dropped (and throws
-an error if all data is removed). If you set it to \code{FALSE}, the map is compacted
-but the original unmapped data is retained in \code{tdl}.
-\item \strong{Data Syncing & Pruning:} \code{prune_data} strips the dataset down to the most
-granular layer necessary to rebuild the hierarchy. \code{sync_data} performs the opposite,
-calculating and filling in values for all upper disaggregation layers. \code{resync_data}
-safely combines both to refresh the entire dataset.
+\item \strong{Weights:} Estimated using OLS. By default, the regression excludes
+the intercept; \code{allow_discrepancy = TRUE} allows an intercept. Low
+R-squared values generate an informational message.
+\item \strong{Waterfalls:} Ordered sequences of disaggregation groups used to
+traverse parent-child aggregation relationships. Hierarchy statistics
+also report disaggregation-group ranks.
+\item \strong{Compacting:} Retains relevant hierarchy mappings. With
+\code{data_filter = TRUE}, corresponding unmapped data are removed from \code{tdl}.
+With \code{data_filter = FALSE}, the hierarchy is compacted while the original
+data are retained.
+\item \strong{Data syncing and pruning:} \code{prune_data} reduces the data to the
+required granular layer, while \code{sync_data} aggregates components to populate
+other layers. \code{resync_data} requests both operations in sequence.
+\item \strong{Name transfer:} \code{transfer_names} updates series names in the data,
+hierarchy map, and associated weight mappings according to the supplied
+mapping or the package dictionary.
 }
 }

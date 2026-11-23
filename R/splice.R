@@ -1,5 +1,4 @@
 
-
 #' Splice Time Series Across Different Price Bases
 #'
 #' @description
@@ -39,6 +38,9 @@
 #'   Determines how the average linking factor is calculated across the overlapping
 #'   periods. Options are `"auto"` (default, switches based on data properties),
 #'   `"GM"` (Geometric Mean), or `"AM"` (Arithmetic Mean).
+#' @param points_to_take Numeric. Maximum number of non-missing linking factors
+#'   used to calculate the average linking factor. Defaults to `Inf`, which uses
+#'   all available observations. Applicable only to `"linking_factor"`.
 #' @param return_diagnostics Logical. If `TRUE` and using the `"linking_factor"`
 #'   method, returns a list containing diagnostic dataframes (e.g., benchmark
 #'   comparisons and linking factors) instead of the finalized spliced data.
@@ -51,7 +53,13 @@
 #'   mathematically converted.
 #'
 #' @export
-splice_series <- function(tdl, target_price_basis = NULL, ...){
+splice_series <- function(
+    tdl,
+    target_price_basis = NULL,
+    splice_method = c("linking_factor","growth_preserving"),
+    growth_anchor = c("growth_rate","momentum"),
+    mean_type = c("auto", "GM", "AM"),
+    points_to_take = Inf, ...){
   UseMethod("splice_series")
 }
 
@@ -61,7 +69,8 @@ splice_series.tdf_long <- function(
     target_price_basis = NULL,
     splice_method = c("linking_factor","growth_preserving"),
     growth_anchor = c("growth_rate","momentum"),
-    mean_type = c("auto", "GM", "AM"), return_diagnostics = FALSE, ...){
+    mean_type = c("auto", "GM", "AM"), return_diagnostics = FALSE,
+    points_to_take = Inf, ...){
 
   tdl |>
     to_tdf_long_list() |>
@@ -70,7 +79,8 @@ splice_series.tdf_long <- function(
       splice_method = splice_method,
       mean_type = mean_type,
       growth_anchor = growth_anchor,
-      return_diagnostics = return_diagnostics, ...) |>
+      return_diagnostics = return_diagnostics,
+      points_to_take = points_to_take, ...) |>
     as_tdf_long()
 }
 
@@ -83,7 +93,8 @@ splice_series.tdf_long_list <- function(
     target_price_basis = NULL,
     splice_method = c("linking_factor","growth_preserving"),
     growth_anchor = c("growth_rate","momentum"),
-    mean_type = c("auto", "GM", "AM"), return_diagnostics = FALSE, ...){
+    mean_type = c("auto", "GM", "AM"), return_diagnostics = FALSE,
+    points_to_take = Inf, ...){
 
   n_pbase <- length(unique(tdl$data$meta.price_basis))
 
@@ -99,7 +110,8 @@ splice_series.tdf_long_list <- function(
       target_price_basis = target_price_basis,
       splice_method = splice_method,
       mean_type = mean_type,
-      growth_anchor = growth_anchor, ...)
+      growth_anchor = growth_anchor,
+      points_to_take = points_to_take, ...)
   }
 
   if (n_pbase == 2) {
@@ -109,6 +121,7 @@ splice_series.tdf_long_list <- function(
       splice_method = splice_method,
       mean_type = mean_type,
       growth_anchor = growth_anchor,
+      points_to_take = points_to_take,
       return_diagnostics = return_diagnostics,
       ...
     )
@@ -165,7 +178,9 @@ splice_helper_match_price_basis <- function(target_price_basis, pbs_to_match) {
 splice_series_core_for_two_pbase_linking_factor <- function(
     tdl,
     target_price_basis = NULL,
-    mean_type = c("auto", "GM", "AM"), return_diagnostics = FALSE, ...){
+    mean_type = c("auto", "GM", "AM"),
+    points_to_take = Inf,
+    return_diagnostics = FALSE, ...){
 
   # Match the mean_type argument, defaulting to the first option ("auto")
   mean_type <- match.arg(mean_type)
@@ -248,8 +263,17 @@ splice_series_core_for_two_pbase_linking_factor <- function(
   # Helper function to dynamically calculate mean based on the vector's values
   aggregate_fn <- function(x, trim_frac = 0.1) {
 
+    # Remove missing linking factors before applying the limit
     x <- x[!is.na(x)]
+
+    # Retain at most the requested number of observations
+    if(is.finite(points_to_take)) {
+      x <- head(x, as.integer(points_to_take))
+    }
+
     if(length(x)==0) return(NA)
+
+    if(length(x)==1) return(x[1])
 
     mt <- mean_type
     if (mt == "auto") {
@@ -564,7 +588,9 @@ splice_series_core_for_two_pbase <- function(
     target_price_basis = NULL,
     splice_method = c("linking_factor","growth_preserving"),
     mean_type = c("auto", "GM", "AM"),
-    growth_anchor = c("growth_rate","momentum"), return_diagnostics = FALSE, ...) {
+    growth_anchor = c("growth_rate","momentum"),
+    points_to_take = Inf,
+    return_diagnostics = FALSE, ...) {
 
   splice_method <- match.arg(splice_method)
 
@@ -572,7 +598,8 @@ splice_series_core_for_two_pbase <- function(
 
     splice_series_core_for_two_pbase_linking_factor(
       tdl = tdl, target_price_basis = target_price_basis,
-      mean_type = mean_type, return_diagnostics = return_diagnostics, ...)
+      mean_type = mean_type, points_to_take = points_to_take,
+      return_diagnostics = return_diagnostics, ...)
 
   } else {
 
@@ -590,13 +617,16 @@ splice_series_for_multi_pbase <- function(
     target_price_basis = NULL,
     splice_method = c("linking_factor","growth_preserving"),
     mean_type = c("auto", "GM", "AM"),
-    growth_anchor = c("growth_rate","momentum"), return_diagnostics = FALSE, ...){
+    growth_anchor = c("growth_rate","momentum"),
+    points_to_take = Inf,
+    return_diagnostics = FALSE, ...){
 
   step1 <- splice_series_for_multi_pbase_part(
     tdl = tdl,
     splice_method = splice_method,
     growth_anchor = growth_anchor,
-    mean_type = mean_type, ...)
+    mean_type = mean_type,
+    points_to_take = points_to_take, ...)
 
   if(is.null(target_price_basis)){
     return(step1)
@@ -623,7 +653,8 @@ splice_series_for_multi_pbase <- function(
     target_price_basis = target_price_basis,
     splice_method = splice_method,
     growth_anchor = growth_anchor,
-    mean_type = mean_type, ...)
+    mean_type = mean_type,
+    points_to_take = points_to_take, ...)
 
   step2
 
@@ -634,7 +665,8 @@ splice_series_for_multi_pbase_part <- function(
     # target_price_basis has to be max pbase (NULL)
     splice_method = c("linking_factor","growth_preserving"),
     mean_type = c("auto", "GM", "AM"),
-    growth_anchor = c("growth_rate","momentum"), ...) {
+    growth_anchor = c("growth_rate","momentum"),
+    points_to_take = Inf, ...) {
 
   pbs <- unique(tdl$data$meta.price_basis) |> sort()
   pbs_d <- dplyr::tibble(from = pbs[-length(pbs)], to = pbs[-1])
@@ -654,6 +686,7 @@ splice_series_for_multi_pbase_part <- function(
       splice_method = splice_method,
       growth_anchor = growth_anchor,
       mean_type = mean_type,
+      points_to_take = points_to_take,
       ...
     )
 
@@ -672,4 +705,3 @@ splice_series_for_multi_pbase_part <- function(
 
   tdl_out
 }
-

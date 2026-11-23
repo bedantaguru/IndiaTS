@@ -35,7 +35,9 @@ temporal_link.tdf_long <- function(tl1, tl2){
   tl1l <- to_tdf_long_list(tl1)
   tl2l <- to_tdf_long_list(tl2)
   tlll <- tdf_long_temporal_link(tl1l, tl2l)
-  tlll |> purrr::map(as_tdf_long)
+  out <- tlll |> purrr::map(as_tdf_long)
+  class(out) <- temporally_linked_tdf_long_class
+  out
 }
 
 #' @export

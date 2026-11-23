@@ -1,12 +1,13 @@
 
+
 #' Aggregate a `tdf_long` Object
 #'
 #' @description
-#' Aggregates a `tdf_long` object either across time (temporal aggregation)
-#' or across components using the embedded hierarchical map.
+#' Aggregates a `tdf_long` object across time, across components, or computes
+#' component aggregation discrepancies.
 #'
 #' @details
-#' The function supports two modes of aggregation:
+#' The function supports three modes of aggregation:
 #'
 #' \itemize{
 #'   \item \strong{\code{type = "temporal"}} aggregates a higher-frequency series to
@@ -17,47 +18,64 @@
 #'   \item \strong{\code{type = "component"}} aggregates series across the hierarchy
 #'   defined in the embedded \code{hmap}. This is useful for rolling up detailed
 #'   classifications into higher-level aggregates (e.g., industry groups into total GVA).
+#'
+#'   \item \strong{\code{type = "discrepancy"}} computes the difference between actual
+#'   indicator values and values reconstructed by aggregating their components.
+#'   The resulting discrepancy series are appended to the data and hierarchy map.
 #' }
 #'
 #' @param x A `tdf_long` object.
-#' @param type Type of aggregation. One of `"temporal"` (default) or `"component"`.
+#' @param type Type of operation. One of `"temporal"` (default), `"component"`,
+#'   or `"discrepancy"`.
 #' @param to_freq Target frequency for temporal aggregation (e.g., `"quarter"`,
 #'   `"halfyear"` or `"year"`). If `NULL`, the next lower frequency is selected
-#'   automatically. Ignored when `type = "component"`.
+#'   automatically. Ignored when `type` is `"component"` or `"discrepancy"`.
 #' @param aggregate_function Function used to aggregate observations during temporal
 #'   aggregation. Defaults to [base::sum].
 #' @param silent Logical. If `TRUE`, suppresses informational messages.
 #' @param ... Additional arguments passed to internal aggregation methods.
 #'
 #' @return
-#' A `tdf_long` object containing the aggregated series.
+#' A `tdf_long` object containing the aggregated series or, for
+#' `type = "discrepancy"`, the original data augmented with component
+#' aggregation discrepancies and the corresponding hierarchy map.
 #'
 #' @export
 #' @method aggregate tdf_long
 #' @importFrom stats aggregate
 aggregate.tdf_long <- function(
     x,
-    type = c("temporal", "component"),
+    type = c("temporal", "component", "discrepancy"),
     to_freq = NULL,
     aggregate_function = sum,
     on_incomplete_periods = FALSE,
-    silent = FALSE, ...){
+    silent = FALSE, ...) {
 
   type <- match.arg(type)
 
   xl <- to_tdf_long_list(x)
 
-  if(type == "component"){
+  if (type == "component") {
     lo <- aggregate_component(xl, silent = silent)
+
+  } else if (type == "discrepancy") {
+    out <- component_discrepancy(x)
+    # since here out is directly a tdf-long not routing via as_tdf_long
+    return(out)
+
   } else {
-    lo <- aggregate_temporal(xl, to_freq = to_freq, silent = silent,
-                             aggregate_function = aggregate_function,
-                             aggregate_on_incomplete = on_incomplete_periods)
+    lo <- aggregate_temporal(
+      xl,
+      to_freq = to_freq,
+      silent = silent,
+      aggregate_function = aggregate_function,
+      aggregate_on_incomplete = on_incomplete_periods
+    )
   }
 
   as_tdf_long(lo)
-
 }
+
 
 
 
@@ -85,9 +103,18 @@ group_by.tdf_long <- function(.data, ..., .add = FALSE, .drop = dplyr::group_by_
 
 #' @export
 sort.tdf_long <- function(x, decreasing = FALSE, ...){
-  x |>
-    dplyr::arrange(
-      as.Date(.data$time),
-      .data$meta.name, .data$meta.disaggregation_group,
-      .data$meta.release_tag, .data$meta.price_basis)
+  if(decreasing){
+    x |>
+      dplyr::arrange(
+        dplyr::desc(as.Date(.data$time)),
+        .data$meta.name, .data$meta.disaggregation_group,
+        .data$meta.release_tag, .data$meta.price_basis)
+  } else {
+    x |>
+      dplyr::arrange(
+        as.Date(.data$time),
+        .data$meta.name, .data$meta.disaggregation_group,
+        .data$meta.release_tag, .data$meta.price_basis)
+  }
+
 }

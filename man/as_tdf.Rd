@@ -12,6 +12,8 @@ as_tdf(
   names = NULL,
   disaggregation_group = NULL,
   divergence_tol_pct = 5,
+  headline_split = FALSE,
+  use_short_names = FALSE,
   ...
 )
 }

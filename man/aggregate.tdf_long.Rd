@@ -6,7 +6,7 @@
 \usage{
 \method{aggregate}{tdf_long}(
   x,
-  type = c("temporal", "component"),
+  type = c("temporal", "component", "discrepancy"),
   to_freq = NULL,
   aggregate_function = sum,
   on_incomplete_periods = FALSE,
@@ -17,11 +17,12 @@
 \arguments{
 \item{x}{A \code{tdf_long} object.}
 
-\item{type}{Type of aggregation. One of \code{"temporal"} (default) or \code{"component"}.}
+\item{type}{Type of operation. One of \code{"temporal"} (default), \code{"component"},
+or \code{"discrepancy"}.}
 
 \item{to_freq}{Target frequency for temporal aggregation (e.g., \code{"quarter"},
 \code{"halfyear"} or \code{"year"}). If \code{NULL}, the next lower frequency is selected
-automatically. Ignored when \code{type = "component"}.}
+automatically. Ignored when \code{type} is \code{"component"} or \code{"discrepancy"}.}
 
 \item{aggregate_function}{Function used to aggregate observations during temporal
 aggregation. Defaults to \link[base:sum]{base::sum}.}
@@ -31,14 +32,16 @@ aggregation. Defaults to \link[base:sum]{base::sum}.}
 \item{...}{Additional arguments passed to internal aggregation methods.}
 }
 \value{
-A \code{tdf_long} object containing the aggregated series.
+A \code{tdf_long} object containing the aggregated series or, for
+\code{type = "discrepancy"}, the original data augmented with component
+aggregation discrepancies and the corresponding hierarchy map.
 }
 \description{
-Aggregates a \code{tdf_long} object either across time (temporal aggregation)
-or across components using the embedded hierarchical map.
+Aggregates a \code{tdf_long} object across time, across components, or computes
+component aggregation discrepancies.
 }
 \details{
-The function supports two modes of aggregation:
+The function supports three modes of aggregation:
 
 \itemize{
 \item \strong{\code{type = "temporal"}} aggregates a higher-frequency series to
@@ -49,5 +52,9 @@ frequency is chosen automatically.
 \item \strong{\code{type = "component"}} aggregates series across the hierarchy
 defined in the embedded \code{hmap}. This is useful for rolling up detailed
 classifications into higher-level aggregates (e.g., industry groups into total GVA).
+
+\item \strong{\code{type = "discrepancy"}} computes the difference between actual
+indicator values and values reconstructed by aggregating their components.
+The resulting discrepancy series are appended to the data and hierarchy map.
 }
 }

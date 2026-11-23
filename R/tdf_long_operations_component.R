@@ -1,6 +1,8 @@
 
 aggregate_component <- function(tdl, n_iter = Inf, silent = FALSE){
 
+  if(NROW(tdl$hmap)==0) stop("Here <hmap> not found! Aggregate operation on component is not defined.", call. = FALSE)
+
   tdf_long_check_structure(tdl)
 
   tdl_now <- tdl
@@ -486,8 +488,61 @@ tdf_long_op_for_a_parent_in_fixed_dg <- function(nd_v, hmap, nd_orig_cols, agg_f
   nd_ag
 }
 
+# Discrepancy calculation
+# note: this is written after tdl df form
+component_discrepancy <- function(tdl, discrepancy_tag = "discrepancy"){
+
+  hm <- hmap(tdl)
+  non_indicators <- colnames(hm) |> setdiff("indicator")
+
+  indi_actual <- tdl |> dplyr::filter(meta.disaggregation_group == "indicator")
+
+  for_a_dg <- function(dg){
+    t_this <- tdl |> dplyr::filter(meta.disaggregation_group == dg)
+    attr(t_this, "hmap") <- hm[c(dg,"indicator")]
+    agg <- aggregate(t_this, type = "component")
+    agg_indi <- agg |> dplyr::filter(meta.disaggregation_group == "indicator")
+    disc <- agg_indi |>
+      dplyr::inner_join(
+        indi_actual,
+        by = c("time", "meta.release_tag", "meta.price_basis",
+               "meta.name", "meta.disaggregation_group"),
+        suffix = c("","_actual")
+      )
+
+    disc <- disc |>
+      dplyr::mutate(value.level_calc = value.level) |>
+      dplyr::mutate(value.level = value.level_actual - value.level_calc)
+
+    disc$meta.name <- discrepancy_tag
+    disc$meta.disaggregation_group <- dg
+
+    disc[colnames(t_this)]
+  }
+
+  for_all_dgs <- non_indicators |> purrr::map(for_a_dg) |> dplyr::bind_rows()
+
+  tdlo <- tdl |> dplyr::bind_rows(for_all_dgs)
+
+  hmo <- hm <- dplyr::bind_rows(
+    hm,
+    as.list(stats::setNames(
+      rep(discrepancy_tag, ncol(hm)),
+      names(hm)
+    ))
+  )
+  # replace for indicator
+  hmo$indicator <- hm$indicator[1]
+
+  attr(tdlo, "hmap") <- hmo
+
+  tdlo
 
 
+}
+
+
+# Calculate higher or lower dgs from lower of higher dgs respectively
 make_consistent_disaggregation_groups <- function(
     tdl,
     fixed = c("upper","lower"),

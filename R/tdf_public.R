@@ -100,7 +100,10 @@
 #'
 #'
 #' @export
-as_tdf <- function(df, allow_discontinuous = TRUE, fiscal_type = TRUE, value_name = NULL, names = NULL, disaggregation_group = NULL, divergence_tol_pct = 5, ...){
+as_tdf <- function(
+    df, allow_discontinuous = TRUE, fiscal_type = TRUE, value_name = NULL,
+    names = NULL, disaggregation_group = NULL, divergence_tol_pct = 5,
+    headline_split = FALSE, use_short_names = FALSE, ...){
   UseMethod("as_tdf")
 }
 
@@ -109,8 +112,9 @@ as_tdf.tdf_long <- function(
     df,
     value_name = NULL, names = NULL, disaggregation_group = NULL,
     divergence_tol_pct = 5,
-    headline_splits = FALSE,
-    add_price_basis_as_tag, use_short_names = FALSE, ...){
+    headline_split = FALSE,
+    use_short_names = FALSE,
+    add_price_basis_as_tag, ...){
 
   colnames(df) <- tolower(colnames(df))
 
@@ -134,6 +138,7 @@ as_tdf.tdf_long <- function(
     stop("Value column not found!", call. = FALSE)
   }
 
+
   if(length(unique(df$meta.price_basis))!=1){
     if(missing(add_price_basis_as_tag) && length(unique(df$meta.price_basis)) <=4){
       cat("\nEnabling <add_price_basis_as_tag>. If you dont want that set add_price_basis_as_tag = FALSE.\n")
@@ -143,22 +148,26 @@ as_tdf.tdf_long <- function(
     }
   }
 
+  if(missing(add_price_basis_as_tag)) add_price_basis_as_tag <- FALSE
+
   if(use_short_names){
     if(!("meta.short_name" %in% colnames(df))) {
-      stop("Note: <meta.short_name> is required if use_short_names is set to TRUE.", call. = FALSE)
+      message(
+        "`meta.short_name` not found; using standard economic abbreviations from the package dictionary."
+      )
+      df <- hmap(df, transfer_names = TRUE)
+    } else {
+      this_name_map <- df |> dplyr::distinct(meta.name, meta.short_name)
+      df <- hmap(df, transfer_names = TRUE, transfer_names_mapping = this_name_map)
     }
-    df$meta.name_orig <- df$meta.name
-    df$meta.name <- df$meta.short_name
   }
-
-  if(missing(add_price_basis_as_tag)) add_price_basis_as_tag <- FALSE
 
   if(add_price_basis_as_tag){
     df$meta.name <- df$meta.name |> paste0("_",df$meta.price_basis)
     df$meta.price_basis <-"unified"
   }
 
-  if(headline_splits) {
+  if(headline_split) {
     if(!is.null(disaggregation_group)){
       # include indicator too
       disaggregation_group <- c(disaggregation_group, "indicator")
@@ -167,17 +176,9 @@ as_tdf.tdf_long <- function(
         disaggregation_group <- "indicator"
       } else {
         # In this case it will try to provide a most granular highest data point disaggregation_group and indicator
-        hs <- hmap(df, missing_summary = TRUE)
-        hs2 <- hs |>
-          dplyr::group_by(time,meta.release_tag, meta.price_basis, meta.disaggregation_group) |>
-          dplyr::summarise(nmax = meta.n_names_in_dg[1], nthis = dplyr::n_distinct(meta.name), .groups = "drop") |>
-          dplyr::mutate(missing_frac = nthis/nmax) |>
-          dplyr::group_by(meta.disaggregation_group) |>
-          dplyr::summarise(avg_m_frac = mean(missing_frac), dg_size = nmax[1], .groups = "drop")
+        inf <- hmap(df, prune_to_common_granular_disaggregation_group = TRUE)
 
-        hs2 <- hs2 |> dplyr::arrange(avg_m_frac, -dg_size) |> dplyr::slice_head(n = 1)
-
-        disaggregation_group <- c(hs2$meta.disaggregation_group[1], "indicator")
+        disaggregation_group <- c(inf$meta.disaggregation_group[1], "indicator")
 
       }
     }
@@ -336,6 +337,10 @@ as_tdf.tdf_long <- function(
   # This is never supposed to hit. Kept for safety
   if(length(uchk)>0) stop("Unexpected variation found!", call. = FALSE)
 
+
+  # Kept for later use (this has to be after short name imposition and after dgs filter)
+  df_ref <- df
+
   df <- dplyr::as_tibble(df)
 
   df <- df |> dplyr::select(time, meta.name, val_col) |> dplyr::distinct()
@@ -352,8 +357,77 @@ as_tdf.tdf_long <- function(
     attr(tdo, "hmap") <- hm_now
   }
 
+  # Better representation only
+  # - Sort it in time
+  # - Order Cols (DG) based on rank
+  # - Within DG as per share
+
+  c_ord <- tryCatch(
+    as_tdf_helper_col_order(df_ref, value_col),
+    error = function(e) {
+      df_ref |> dplyr::distinct(meta.name, meta.disaggregation_group)
+    }
+  )
+
+  #  Safety check
+  chk <- c(setdiff(c_ord$meta.name, names(tdo)), setdiff(names(tdo), c_ord$meta.name)) |> setdiff("time")
+  if(length(chk)==0){
+    tdo <- tdo[c("time", c_ord$meta.name)]
+  }
+
   # Sort it for better representation
   tdo |> sort()
+
+}
+
+as_tdf_helper_col_order <- function(df, value_col){
+
+  # Better representation only
+  # - Sort it in time
+  # - Order Cols (DG) based on rank
+  # - Within DG as per share
+
+  d2 <- hmap(df, add_disaggregation_group_rank = TRUE)
+
+  # step 1 (in case further details sorting does not work)
+  ord_this <- d2 |>
+    dplyr::group_by(meta.name, meta.disaggregation_group) |>
+    dplyr::summarise(.s1 = mean(meta.disaggregation_group_rank), .groups = "drop") |>
+    dplyr::arrange(-.s1) |>
+    dplyr::select(-.s1) |>
+    as.data.frame()
+
+  ord_this <- tryCatch(
+    {
+      if(!("value.level" %in% colnames(d2))){
+        if (value_col != "value.level") {
+          message(
+            "Column `", value_col, "` is being treated as `value.level`. ",
+            "Please verify that this assumption is appropriate, as the column order may not be optimal."
+          )
+        }
+        d2 <- d2 |> dplyr::rename(value.level = val_col)
+      }
+
+      d2 <- attach_parent(d2)
+
+      d2 <- suppressMessages(compute_metric(d2, share_pct = TRUE))
+
+      # step 2
+      d2 |>
+        dplyr::group_by(meta.name, meta.disaggregation_group) |>
+        dplyr::summarise(.s1 = mean(meta.disaggregation_group_rank),
+                         .s2 = mean(abs(value.share_pct)), .groups = "drop") |>
+        dplyr::arrange(-.s1, -.s2) |>
+        dplyr::select(-.s1, -.s2) |>
+        as.data.frame()
+    },
+    error = function(e) {
+      ord_this
+    }
+  )
+
+  ord_this |> dplyr::distinct(meta.name, meta.disaggregation_group)
 
 }
 
