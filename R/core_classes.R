@@ -94,9 +94,11 @@ print.tdf_long <- function(x, ...) {
   # 2. Time periods
   if ("time" %in% names(x)) {
     n_time <- length(unique(x$time))
-    continuous_tag <- ifelse(is_continuous(x$time), "continuous", "< DISCONTINUOUS >")
-    to_from_tag <- paste0(min(x$time), " to ", max(x$time))
-    cat(paste0(" * ", n_time, " unique ", continuous_tag," time periods; (",to_from_tag,")\n"))
+    if(n_time>0){
+      continuous_tag <- ifelse(is_continuous(x$time), "continuous", "< DISCONTINUOUS >")
+      to_from_tag <- paste0(min(x$time), " to ", max(x$time))
+      cat(paste0(" * ", n_time, " unique ", continuous_tag," time periods; (",to_from_tag,")\n"))
+    }
   }
 
   # 3. Release tags (Only prints if > 1)

@@ -499,6 +499,14 @@ component_discrepancy <- function(tdl, discrepancy_tag = "discrepancy"){
 
   for_a_dg <- function(dg){
     t_this <- tdl |> dplyr::filter(meta.disaggregation_group == dg)
+
+    # No change if discrepancy_tag already there
+    if(discrepancy_tag %in% t_this$meta.name) {
+      return(
+        t_this |> dplyr::filter(FALSE)
+      )
+    }
+
     attr(t_this, "hmap") <- hm[c(dg,"indicator")]
     agg <- aggregate(t_this, type = "component")
     agg_indi <- agg |> dplyr::filter(meta.disaggregation_group == "indicator")
@@ -522,9 +530,14 @@ component_discrepancy <- function(tdl, discrepancy_tag = "discrepancy"){
 
   for_all_dgs <- non_indicators |> purrr::map(for_a_dg) |> dplyr::bind_rows()
 
+  if(NROW(for_all_dgs)==0) {
+    message("The <discrepancy> is already added!")
+    return(tdl)
+  }
+
   tdlo <- tdl |> dplyr::bind_rows(for_all_dgs)
 
-  hmo <- hm <- dplyr::bind_rows(
+  hmo <- dplyr::bind_rows(
     hm,
     as.list(stats::setNames(
       rep(discrepancy_tag, ncol(hm)),
@@ -542,11 +555,20 @@ component_discrepancy <- function(tdl, discrepancy_tag = "discrepancy"){
 }
 
 
-# Calculate higher or lower dgs from lower of higher dgs respectively
+
 make_consistent_disaggregation_groups <- function(
     tdl,
-    fixed = c("upper","lower"),
-    waterfall_idx = NULL){
+    fixed = c("upper","lower")){
+  tdll <- to_tdf_long_list(tdl)
+  tl2 <- make_consistent_disaggregation_groups_legacy(
+    tdll, fixed = fixed)
+  as_tdf_long(tl2)
+}
+
+# Calculate higher or lower dgs from lower of higher dgs respectively
+make_consistent_disaggregation_groups_legacy <- function(
+    tdl,
+    fixed = c("upper","lower")){
 
   hinfo <- hmap_get_stats(tdl$hmap)
 
@@ -555,8 +577,7 @@ make_consistent_disaggregation_groups <- function(
   if(fixed == "lower"){
     make_consistent_dg_lower_fixed(tdl, hinfo = hinfo)
   } else {
-    make_consistent_dg_upper_fixed(tdl, hinfo = hinfo,
-                                   waterfall_idx = waterfall_idx)
+    make_consistent_dg_upper_fixed(tdl, hinfo = hinfo)
   }
 
 }
@@ -578,14 +599,29 @@ make_consistent_dg_lower_fixed <- function(tdl, hinfo){
       by = "meta.disaggregation_group"
     )
 
+  rel_col <- c("meta.release_order","meta.release_date") |> intersect(colnames(td))
+
+  if(length(rel_col)==0) {
+    chk_rels <- td$meta.release_tag |> unique() |> length()
+    if(chk_rels==1){
+      td$meta.release_order <- 1L
+      rel_col <- "meta.release_order"
+    } else {
+      stop("Multiple release tag present without sorting column!", call. = FALSE)
+    }
+  }
+
+
   td_granular_most_dgs <- td %>%
     group_by(time, meta.release_tag, meta.price_basis) %>%
     filter(lvl == max(lvl)) %>%
-    ungroup() %>%
-    select(
-      time,
-      meta.release_tag, meta.price_basis, meta.name, meta.disaggregation_group,
-      value.level)
+    ungroup()
+
+  td_granular_most_dgs <- td_granular_most_dgs[c(
+    "time",
+    "meta.release_tag", "meta.price_basis", "meta.name", "meta.disaggregation_group",
+    "value.level", rel_col
+  )]
 
   tdl_interim <- tdl
 
@@ -597,7 +633,50 @@ make_consistent_dg_lower_fixed <- function(tdl, hinfo){
 
 }
 
-make_consistent_dg_upper_fixed <- function(tdl, hinfo, waterfall_idx = NULL){
+make_consistent_dg_upper_fixed <- function(tdl, hinfo){
+
+  # Quite Inefficient as just to compute indicator level discrepancy multiple time sum is happening.
+  # But since wtd etc are there same route is taken may be aggregate_component can be tuned for only calculation up-to indicator.
+
+  chk <- tdl$data |> dplyr::filter(meta.disaggregation_group == "indicator") |> dplyr::distinct(meta.name)
+
+  if(NROW(chk)!=1) stop("Note: disaggregation_group == 'indicator' should have only one name (for this to work)!", call. = FALSE)
+
+  tdl_1 <- make_consistent_dg_lower_fixed(tdl, hinfo)
+
+  d1 <- tdl$data
+  d2 <- tdl_1$data
+
+  # note since meta.disaggregation_group == indicator its safe to assume only one name present
+  # So instead of this :- join_cols <- c("time", "meta.release_tag", "meta.price_basis", "meta.name", "meta.disaggregation_group")
+  join_cols <- c("time", "meta.release_tag", "meta.price_basis")
+
+  d2 <- d2 |>
+    dplyr::filter(meta.disaggregation_group == "indicator") |>
+    dplyr::select(dplyr::all_of(join_cols), .added_up = value.level)
+
+  d1_indi <- d1 |>
+    dplyr::filter(meta.disaggregation_group == "indicator") |>
+    dplyr::select(dplyr::all_of(join_cols), .original = value.level)
+
+  d1_indi <- d1_indi |> dplyr::inner_join(d2, by = join_cols)
+
+  d1_indi$.frac <- d1_indi$.original/d1_indi$.added_up
+
+  d3 <- d1 |>
+    dplyr::left_join(d1_indi, by = join_cols)
+
+  d3$value.level <- d3$value.level*d3$.frac
+
+  d3 <- d3[colnames(d1)]
+
+  tdl$data <- d3
+
+  make_consistent_dg_lower_fixed(tdl, hinfo)
+
+}
+
+make_consistent_dg_upper_fixed_legacy <- function(tdl, hinfo, waterfall_idx = NULL){
 
 
 

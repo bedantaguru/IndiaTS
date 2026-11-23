@@ -3,11 +3,12 @@
 #' Aggregate a `tdf_long` Object
 #'
 #' @description
-#' Aggregates a `tdf_long` object across time, across components, or computes
-#' component aggregation discrepancies.
+#' Aggregates a `tdf_long` object across time, across components, computes
+#' component aggregation discrepancies, or enforces consistency across
+#' disaggregation groups.
 #'
 #' @details
-#' The function supports three modes of aggregation:
+#' The function supports four modes of aggregation:
 #'
 #' \itemize{
 #'   \item \strong{\code{type = "temporal"}} aggregates a higher-frequency series to
@@ -22,21 +23,33 @@
 #'   \item \strong{\code{type = "discrepancy"}} computes the difference between actual
 #'   indicator values and values reconstructed by aggregating their components.
 #'   The resulting discrepancy series are appended to the data and hierarchy map.
+#'
+#'   \item \strong{\code{type = "consistent_component"}} reconciles disaggregation
+#'   groups so that lower-level components add up consistently to higher-level
+#'   aggregates. Controlled by \code{fixed_side_for_component_consistency}:
+#'   \code{"upper"} rescales lower-level components proportionally to match the
+#'   original indicator totals, while \code{"lower"} keeps the most granular
+#'   components fixed and re-aggregates upwards.
 #' }
 #'
 #' @param x A `tdf_long` object.
 #' @param type Type of operation. One of `"temporal"` (default), `"component"`,
-#'   or `"discrepancy"`.
+#'   `"discrepancy"`, or `"consistent_component"`.
 #' @param to_freq Target frequency for temporal aggregation (e.g., `"quarter"`,
 #'   `"halfyear"` or `"year"`). If `NULL`, the next lower frequency is selected
-#'   automatically. Ignored when `type` is `"component"` or `"discrepancy"`.
+#'   automatically. Ignored when `type` is not `"temporal"`.
 #' @param aggregate_function Function used to aggregate observations during temporal
 #'   aggregation. Defaults to [base::sum].
+#' @param on_incomplete_periods Logical. If `TRUE`, allows temporal aggregation
+#'   over incomplete periods. Defaults to `FALSE`.
+#' @param fixed_side_for_component_consistency Character. Which side of the
+#'   hierarchy to hold fixed when `type = "consistent_component"`. One of
+#'   `"upper"` (default) or `"lower"`. Ignored for other types.
 #' @param silent Logical. If `TRUE`, suppresses informational messages.
 #' @param ... Additional arguments passed to internal aggregation methods.
 #'
 #' @return
-#' A `tdf_long` object containing the aggregated series or, for
+#' A `tdf_long` object containing the aggregated or reconciled series, or, for
 #' `type = "discrepancy"`, the original data augmented with component
 #' aggregation discrepancies and the corresponding hierarchy map.
 #'
@@ -45,13 +58,15 @@
 #' @importFrom stats aggregate
 aggregate.tdf_long <- function(
     x,
-    type = c("temporal", "component", "discrepancy"),
+    type = c("temporal", "component", "discrepancy", "consistent_component"),
     to_freq = NULL,
     aggregate_function = sum,
     on_incomplete_periods = FALSE,
+    fixed_side_for_component_consistency = c("upper","lower"),
     silent = FALSE, ...) {
 
   type <- match.arg(type)
+  fixed_side_for_component_consistency <- match.arg(fixed_side_for_component_consistency)
 
   xl <- to_tdf_long_list(x)
 
@@ -62,6 +77,14 @@ aggregate.tdf_long <- function(
     out <- component_discrepancy(x)
     # since here out is directly a tdf-long not routing via as_tdf_long
     return(out)
+
+  } else if (type == "consistent_component") {
+
+    return(
+      make_consistent_disaggregation_groups(
+        x,
+        fixed = fixed_side_for_component_consistency)
+    )
 
   } else {
     lo <- aggregate_temporal(

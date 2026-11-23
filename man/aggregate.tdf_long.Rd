@@ -6,10 +6,11 @@
 \usage{
 \method{aggregate}{tdf_long}(
   x,
-  type = c("temporal", "component", "discrepancy"),
+  type = c("temporal", "component", "discrepancy", "consistent_component"),
   to_freq = NULL,
   aggregate_function = sum,
   on_incomplete_periods = FALSE,
+  fixed_side_for_component_consistency = c("upper", "lower"),
   silent = FALSE,
   ...
 )
@@ -18,30 +19,38 @@
 \item{x}{A \code{tdf_long} object.}
 
 \item{type}{Type of operation. One of \code{"temporal"} (default), \code{"component"},
-or \code{"discrepancy"}.}
+\code{"discrepancy"}, or \code{"consistent_component"}.}
 
 \item{to_freq}{Target frequency for temporal aggregation (e.g., \code{"quarter"},
 \code{"halfyear"} or \code{"year"}). If \code{NULL}, the next lower frequency is selected
-automatically. Ignored when \code{type} is \code{"component"} or \code{"discrepancy"}.}
+automatically. Ignored when \code{type} is not \code{"temporal"}.}
 
 \item{aggregate_function}{Function used to aggregate observations during temporal
 aggregation. Defaults to \link[base:sum]{base::sum}.}
+
+\item{on_incomplete_periods}{Logical. If \code{TRUE}, allows temporal aggregation
+over incomplete periods. Defaults to \code{FALSE}.}
+
+\item{fixed_side_for_component_consistency}{Character. Which side of the
+hierarchy to hold fixed when \code{type = "consistent_component"}. One of
+\code{"upper"} (default) or \code{"lower"}. Ignored for other types.}
 
 \item{silent}{Logical. If \code{TRUE}, suppresses informational messages.}
 
 \item{...}{Additional arguments passed to internal aggregation methods.}
 }
 \value{
-A \code{tdf_long} object containing the aggregated series or, for
+A \code{tdf_long} object containing the aggregated or reconciled series, or, for
 \code{type = "discrepancy"}, the original data augmented with component
 aggregation discrepancies and the corresponding hierarchy map.
 }
 \description{
-Aggregates a \code{tdf_long} object across time, across components, or computes
-component aggregation discrepancies.
+Aggregates a \code{tdf_long} object across time, across components, computes
+component aggregation discrepancies, or enforces consistency across
+disaggregation groups.
 }
 \details{
-The function supports three modes of aggregation:
+The function supports four modes of aggregation:
 
 \itemize{
 \item \strong{\code{type = "temporal"}} aggregates a higher-frequency series to
@@ -56,5 +65,12 @@ classifications into higher-level aggregates (e.g., industry groups into total G
 \item \strong{\code{type = "discrepancy"}} computes the difference between actual
 indicator values and values reconstructed by aggregating their components.
 The resulting discrepancy series are appended to the data and hierarchy map.
+
+\item \strong{\code{type = "consistent_component"}} reconciles disaggregation
+groups so that lower-level components add up consistently to higher-level
+aggregates. Controlled by \code{fixed_side_for_component_consistency}:
+\code{"upper"} rescales lower-level components proportionally to match the
+original indicator totals, while \code{"lower"} keeps the most granular
+components fixed and re-aggregates upwards.
 }
 }

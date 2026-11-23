@@ -534,10 +534,11 @@ hmap_get_stats <- function(hmap){
 
   dgs <- hmap |> colnames()
 
-  dg_rnk <- dgs |> purrr::map_int(\(dg){
+  dg_rnk <- dgs |> purrr::map_dbl(\(dg){
     wfs <- hs$waterfalls
-    min(wfs |> purrr::map(~which(.x == dg)) |> unlist())
-  })
+    mean(wfs |> purrr::map(~which(.x == dg)) |> unlist())
+  }) |>
+    rank(ties.method = "first")
 
   dgt <- dplyr::tibble(
     meta.disaggregation_group = dgs,
@@ -1117,7 +1118,7 @@ hmap_prune_data <- function(tdl, only_add_disaggregation_group_rank = FALSE, com
 
   }
 
-  tdl2
+  tdl2 |> dplyr::ungroup()
 }
 
 hmap_sync_data <- function(tdl){

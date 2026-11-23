@@ -15,8 +15,28 @@ es_convert_gva_proc1 <- function(dn, hmap) {
   if(NROW(dn) == 0) return(tibble::tibble())
 
   dout <- es_convert_gva_proc1_part(dn, hmap)
+  it <- 0
 
-  d_not_done <- dn %>% anti_join(dout, by = "row_id")
+  # Repeat for completeness attempt
+  while(TRUE){
+
+    d_not_done <- dn %>% anti_join(dout, by = "row_id")
+
+    if(NROW(d_not_done)>0){
+      tryCatch({
+        dout2 <- es_convert_gva_proc1_part(d_not_done, hmap)
+        dout <- rows_append_distinct(
+          dout, dout2,
+          primary_key = c("time", "revision", "price_basis", "meta.name", "meta.disaggregation_group"))
+      }, error = function(e) NULL)
+    }
+
+    it <- it + 1
+    if(NROW(d_not_done)==0) break()
+    if(NROW(dout2)==0) break()
+    if(it > 4) break()
+  }
+
 
   if(NROW(d_not_done)>0){
     # TODO # Start it need to check
@@ -592,10 +612,56 @@ es_convert_gva <- function(dat, hmap, freq){
 
 }
 
+# Designed for Gross Value Added, Net Taxes on Products, Gross Domestic Product, Taxes on Products, Subsidies on Products
+es_convert_gva_gdp_link <- function(dat, ...){
+
+  dat$industry <- NULL
+  dat$subindustry <- NULL
+
+
+  hmap <- tibble::tribble(
+    ~supply_to_demand_granular, ~supply_to_demand,       ~indicator,
+    "Gross Value Added",        "Gross Value Added",     "Gross Domestic Product",
+    "Taxes on Products",        "Net Taxes on Products", "Gross Domestic Product",
+    "Subsidies on Products",     "Net Taxes on Products", "Gross Domestic Product"
+  )
+
+  wtd <- tibble::tribble(
+    ~meta.name,                      ~meta.disaggregation_group,     ~meta.parent,              ~meta.parent_disaggregation_group, ~wtd,
+
+    # Supply-side components -> aggregated supply-side components
+    "Gross Value Added",             "supply_to_demand_granular",     "Gross Value Added",        "supply_to_demand",                1L,
+    "Taxes on Products",             "supply_to_demand_granular",     "Net Taxes on Products",   "supply_to_demand",                1L,
+    "Subsidies on Products",          "supply_to_demand_granular",     "Net Taxes on Products",   "supply_to_demand",               -1L,
+
+    # Supply-side components -> Gross Domestic Product
+    "Gross Value Added",             "supply_to_demand_granular",     "Gross Domestic Product",  "indicator",                       1L,
+    "Taxes on Products",             "supply_to_demand_granular",     "Gross Domestic Product",  "indicator",                       1L,
+    "Subsidies on Products",          "supply_to_demand_granular",     "Gross Domestic Product",  "indicator",                      -1L
+  )
+
+  # cleaning a bit
+
+  dat <- dat |>
+    dplyr::group_by(base_year, series, year, revision, quarter) |>
+    dplyr::mutate(
+      is_g1 = "Taxes on Products" %in% indicator,
+      is_g2 = "Net Taxes on Products" %in% indicator) |>
+    dplyr::ungroup()
+
+  dups <- dat |> dplyr::filter(is_g1 & is_g2 & (indicator == "Net Taxes on Products"))
+
+  dat2 <- dat |> dplyr::anti_join(dups, by = c("base_year", "series", "year", "revision", "quarter","indicator"))
+
+  es_convert_gdp(dat2, hmap = hmap, wtd = wtd)
+
+}
+
 # TODO: This needs to be done nicely.
 es_convert_gdp <- function(dat, hmap = NULL, freq,
                            # As Discrepancies ar not always given in ES
-                           exclude_discrepancies = TRUE) {
+                           exclude_discrepancies = TRUE,
+                           wtd = NULL) {
 
   if (missing(hmap) || is.null(hmap)) {
     hmap <- es_load_predefined_data("hmap_gdp")
@@ -604,17 +670,20 @@ es_convert_gdp <- function(dat, hmap = NULL, freq,
     }
   }
 
-  wtd <- tibble::tribble(
-    ~meta.name,                     ~meta.disaggregation_group,      ~meta.parent,             ~meta.parent_disaggregation_group, ~wtd,
-    "Export of Goods and Services", "demand_side_components",        "Net Export",             "demand_side_components_dense",      1L,
-    "Import of Goods and Services", "demand_side_components",        "Net Export",             "demand_side_components_dense",     -1L,
-    "Export of Goods and Services", "demand_side_components_legacy", "Net Export",             "demand_side_components_dense",      1L,
-    "Import of Goods and Services", "demand_side_components_legacy", "Net Export",             "demand_side_components_dense",     -1L,
-    "Export of Goods and Services", "demand_side_components",        "Gross Domestic Product", "indicator",                         1L,
-    "Import of Goods and Services", "demand_side_components",        "Gross Domestic Product", "indicator",                        -1L,
-    "Export of Goods and Services", "demand_side_components_legacy", "Gross Domestic Product", "indicator",                         1L,
-    "Import of Goods and Services", "demand_side_components_legacy", "Gross Domestic Product", "indicator",                        -1L
-  )
+  if(missing(wtd) || is.null(wtd)){
+    wtd <- tibble::tribble(
+      ~meta.name,                     ~meta.disaggregation_group,      ~meta.parent,             ~meta.parent_disaggregation_group, ~wtd,
+      "Export of Goods and Services", "demand_side_components",        "Net Export",             "demand_side_components_dense",      1L,
+      "Import of Goods and Services", "demand_side_components",        "Net Export",             "demand_side_components_dense",     -1L,
+      "Export of Goods and Services", "demand_side_components_legacy", "Net Export",             "demand_side_components_dense",      1L,
+      "Import of Goods and Services", "demand_side_components_legacy", "Net Export",             "demand_side_components_dense",     -1L,
+      "Export of Goods and Services", "demand_side_components",        "Gross Domestic Product", "indicator",                         1L,
+      "Import of Goods and Services", "demand_side_components",        "Gross Domestic Product", "indicator",                        -1L,
+      "Export of Goods and Services", "demand_side_components_legacy", "Gross Domestic Product", "indicator",                         1L,
+      "Import of Goods and Services", "demand_side_components_legacy", "Gross Domestic Product", "indicator",                        -1L
+    )
+  }
+
 
   attr(hmap,"wtd") <- wtd
 
@@ -710,6 +779,7 @@ es_convert_composite <- function(dat){
 
   is_gva <- FALSE
   is_gdp <- FALSE
+  is_link <- FALSE
 
   colnames(dat) <- tolower(colnames(dat))
 
@@ -732,6 +802,25 @@ es_convert_composite <- function(dat){
       }
     }
   }
+
+  # Check for GVA GDP Link
+  if(("indicator" %in% colnames(dat))){
+    if(length(unique(dat$indicator))>=3){
+      chk <- mean(str_clean(dat$indicator) |> stringr::str_detect("gross|tax|subsidies"))
+      if(chk > 0.8) {
+        is_link <- TRUE
+        is_gva <- FALSE
+        is_gdp <- FALSE
+      }
+    }
+  }
+
+  if(is_link){
+    return(
+      es_convert_gva_gdp_link(dat)
+    )
+  }
+
 
   if(!is_gva && !is_gdp){
     stop("Unable to determine GVA or GDP!", call. = FALSE)
