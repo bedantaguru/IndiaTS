@@ -41,11 +41,47 @@ es_convert_gva_proc1 <- function(dn, hmap) {
   if(NROW(d_not_done)>0){
     # TODO # Start it need to check
     # Kept old copy in "IndiaTS Accumulate"
-    stop("[Not Developed] If you see this please contact developers. ",
-         "It means there are some rows that could not be mapped to any disaggregation group for time: ",
-         unique(d_not_done$time)[1], " and revision: ",
-         unique(d_not_done$revision)[1],
-         ". Please check the input data and the hmap.", call. = FALSE)
+
+    done_lvls <- dout |> dplyr::distinct(meta.name, meta.disaggregation_group) |>
+      tidyr::pivot_wider(names_from = meta.disaggregation_group, values_from = meta.name, values_fn = list)
+
+    hinf <- hmap_get_stats(hmap)
+
+    upper_names <- names(done_lvls) |>
+      purrr::map(\(nn){
+        this_rnk <- hinf$rank_info |> dplyr::filter(meta.disaggregation_group==nn) |> pull(meta.disaggregation_group_rank) |> min()
+        uppers <- hinf$rank_info |> dplyr::filter(meta.disaggregation_group_rank>this_rnk)
+        if(length(uppers)==0){
+          return(NULL)
+        }
+        sets <- c(nn, uppers$meta.disaggregation_group) |> unique()
+        hthis <- hmap[sets]
+        # cutout which are done already
+        hthis <- hthis[hthis[[nn]] %in% done_lvls[[nn]][[1]],]
+
+        hthis[[nn]] <- NULL
+        hthis |> unlist() |> as.character() |> unique()
+      })
+
+    upper_names <- upper_names |> unlist() |> as.character() |> unique()
+
+    d_not_done_in_upper <- d_not_done |> dplyr::filter(industry %in% upper_names)
+    d_not_done_not_in_upper <- d_not_done |> dplyr::filter(!(industry %in% upper_names))
+
+
+    if(NROW(d_not_done_not_in_upper)>0){
+      stop("[Not Developed] If you see this please contact developers. ",
+           "It means there are some rows that could not be mapped to any disaggregation group for time: ",
+           unique(d_not_done_not_in_upper$time)[1], " and revision: ",
+           unique(d_not_done_not_in_upper$revision)[1],
+           ". Please check the input data and the hmap.", call. = FALSE)
+    }
+
+    if(NROW(d_not_done_in_upper)>0){
+      message("Some intermediate-layer data have been omitted, as their granular details have already been captured and can be replicated from those figures. Number of rows omitted: ", NROW(d_not_done_in_upper))
+    }
+
+
   }
 
   dout
@@ -441,9 +477,6 @@ es_convert_gva_common <- function(
 
   # rows not processed
   not_done <- d %>% anti_join(d_out, by = "row_id")
-  if (nrow(not_done) > 0) {
-    warning("There are some rows that could not be processed. Please check the input data and the hmap.", call. = FALSE)
-  }
 
   # final tidy / renames
   d_out <- d_out %>%
@@ -473,7 +506,22 @@ es_convert_gva_common <- function(
       distinct(time, meta.release_tag, meta.release_order, meta.price_basis, meta.unit, meta.name, meta.disaggregation_group, value.level)
   }
 
-  list(data = d_out, hmap = hmap)
+  tlout <- list(data = d_out, hmap = hmap)
+  if (NROW(not_done) > 0) {
+    if(check_component_disaggregation_layer_completeness(tlout)$any_missed){
+      warning("There are some rows that could not be processed. Please check the input data and the hmap.", call. = FALSE)
+    } else {
+      message(
+        "There are some rows that could not be processed. Number of such rows: ",
+        NROW(not_done),
+        ". \nNote that these may be obtained from granular disaggregation groups already captured. However, you may investigate them further if required."
+      )
+    }
+
+  }
+
+  tlout
+
 }
 
 # Quarterly wrapper

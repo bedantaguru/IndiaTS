@@ -11,7 +11,8 @@
 #' `hmap()` is the dispatcher for interacting with the hierarchy map (`hmap`)
 #' attached to a long-format time-series data frame (`tdl`). It can extract
 #' the map, estimate or retrieve weights, inspect hierarchy structure, identify
-#' disaggregation groups, transfer names, or modify and compact the hierarchy.
+#' disaggregation groups, check layer completeness, transfer names, or modify
+#' and compact the hierarchy.
 #'
 #' @param tdl A long-format time-series data frame containing an `hmap` attribute.
 #'   Wide-format `tdf` objects support direct map retrieval, weight retrieval,
@@ -86,11 +87,21 @@
 #'   `transfer_names_mapping` or the package's standard economic abbreviation
 #'   dictionary when no custom mapping is supplied.
 #' @param transfer_names_mapping A custom name mapping used when
-#'   `transfer_names = TRUE`. May be a named vector mapping existing names to
-#'   replacement names, or a data frame containing `meta.name` and at least
-#'   one replacement-name column. If multiple replacement-name columns are
-#'   supplied, the first is used. If `NULL` or empty, the package dictionary
-#'   is used.
+#'   `transfer_names = TRUE` (or whenever a non-`NULL` mapping is supplied).
+#'   May be a named vector mapping existing names to replacement names, or a
+#'   data frame containing `meta.name` and at least one replacement-name column.
+#'   If multiple replacement-name columns are supplied, the first is used. If
+#'   `NULL` or empty, the package dictionary is used.
+#' @param check_disaggregation_layer_completeness Logical. If `TRUE`, checks
+#'   whether each disaggregation layer present in `tdl` contains all expected
+#'   component series defined in the attached hierarchy map, for every `time`,
+#'   `meta.release_tag`, and `meta.price_basis` combination.
+#' @param detailed_layer_completeness_check Logical. Used when
+#'   `check_disaggregation_layer_completeness = TRUE`. If `TRUE` (the default),
+#'   always computes row-level missing-series details (`missed_data_details`)
+#'   against `value.level`. If `FALSE`, skips the detailed join when no
+#'   component-count mismatch is detected, returning `NULL` for
+#'   `missed_data_details`.
 #' @param ... Operation-specific arguments passed to underlying functions.
 #'   For `retrieve_weight`: `allow_discrepancy` allows an OLS intercept,
 #'   `rescale` rescales estimated weights when appropriate, and `force`
@@ -106,7 +117,8 @@
 #' `prune_data` / `add_disaggregation_group_rank` /
 #' `prune_to_common_granular_disaggregation_group` > `sync_data` >
 #' `resync_data` > `set_settings` > `get_settings` > `missing_summary` >
-#' `extract_from_tdf` > `transfer_names`.
+#' `extract_from_tdf` > `transfer_names` >
+#' `check_disaggregation_layer_completeness`.
 #' If no operation is requested, the raw hierarchy map attached to `tdl`
 #' is returned.
 #'
@@ -122,9 +134,9 @@
 #'   \item **Vector of formulas:** `add = c(Parent1 ~ C1 + C2, Parent2 ~ C3 + C4)`
 #'   \item **Named list:** `add = list(custom_layer = Parent ~ C1 + C2)`
 #' }
-#' For unnamed formulas, the disaggregation-group name can be inferred from
-#' the parent variable. Unmentioned series in the target group are mapped
-#' to themselves to preserve the existing mappings.
+#' For unnamed formulas, the disaggregation-group name defaults to
+#' `user_defined_disaggregation_group`. Unmentioned series in the target group
+#' are mapped to themselves to preserve the existing mappings.
 #'
 #' **Key Concepts:**
 #' \itemize{
@@ -144,6 +156,10 @@
 #'   \item **Name transfer:** `transfer_names` updates series names in the data,
 #'   hierarchy map, and associated weight mappings according to the supplied
 #'   mapping or the package dictionary.
+#'   \item **Layer completeness:** `check_disaggregation_layer_completeness`
+#'   compares the distinct series count in each present disaggregation layer
+#'   against the expected count in the hierarchy map and optionally flags
+#'   missing `value.level` entries.
 #' }
 #'
 #' @return
@@ -166,6 +182,12 @@
 #'   `sync_data`, `resync_data`, `set_settings`, and `transfer_names`:**
 #'   The modified `tdl` object.
 #'   \item **`get_settings`:** The requested setting value, if found.
+#'   \item **`check_disaggregation_layer_completeness`:** A list with elements
+#'   `any_missed` (logical), `missed_data` (data frame of incomplete
+#'   `time`/`meta.release_tag`/`meta.price_basis`/`meta.disaggregation_group`
+#'   combinations), and `missed_data_details` (data frame of rows with missing
+#'   `value.level`, or `NULL` when `any_missed` is `FALSE` and
+#'   `detailed_layer_completeness_check = FALSE`).
 #' }
 #'
 #' @export
@@ -181,6 +203,8 @@ hmap <- function(
     extract_from_tdf = FALSE, extract_from_tdf_and_convert_to_long = FALSE,
     transfer_names = FALSE,
     transfer_names_mapping = NULL,
+    check_disaggregation_layer_completeness = FALSE,
+    detailed_layer_completeness_check = TRUE,
     ...){
 
 
@@ -369,6 +393,12 @@ hmap <- function(
 
   if(transfer_names || !is.null(transfer_names_mapping)){
     return(hmap_transfer_names(tdl, mapping = transfer_names_mapping))
+  }
+
+  if(check_disaggregation_layer_completeness){
+    tl <- list(data = dplyr::as_tibble(tdl), hmap = hm)
+    return(check_component_disaggregation_layer_completeness(
+      tl, detailed_check = detailed_layer_completeness_check))
   }
 
   hm
