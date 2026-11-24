@@ -367,3 +367,23 @@ col_extend_from_ref <- function(d, dref, keys){
 }
 
 
+# TODO later
+# For performance (linked to zzz.R and )
+vector_operation_optim <- function(f) {
+  force(f)
+
+  function(x, ...) {
+    if (length(x) <= 1L || !isTRUE(.pkg_env$use_vector_optim)) {
+      return(f(x, ...))
+    }
+
+    if (isTRUE(.pkg_env$has_collapse)) {
+      g <- collapse::qG(x, sort = FALSE, return.groups = TRUE, na.exclude = FALSE)
+      ux <- attr(g, "groups")
+      return(f(ux, ...)[g])
+    }
+
+    ux <- unique(x)
+    f(ux, ...)[match(x, ux)]
+  }
+}

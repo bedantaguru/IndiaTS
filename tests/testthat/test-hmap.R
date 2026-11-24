@@ -113,7 +113,7 @@ test_that("hmap works", {
         `Agri and Service` ~ `Agriculture and Allied` + `Services`),
       hm
     ),
-    "combines multiple disaggregation layers: sub_industry_legacy, macro_activity_group"
+    "combines multiple disaggregation layers"
   )
 
   x <- hmap_create_hmap_from_formula(
@@ -125,7 +125,7 @@ test_that("hmap works", {
   )
 
   expect_equal(
-    x[[1]] |> dplyr::filter(Agri_revisited %in% c("Allied Activities","Trade and Hotels")) |> pull(sub_industry_legacy) |> sort(),
+    x[[1]] |> dplyr::filter(Agri_revisited %in% c("Allied Activities","Trade and Hotels")) |> pull(sub_industry) |> sort(),
     c("Fishing and Aquaculture", "Forestry and Logging", "Hotels & Restaurants",
       "Livestock", "Trade & Repair Services")
   )
