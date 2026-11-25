@@ -20,7 +20,8 @@ viz_echarts_time_series(
   add_zoom = FALSE,
   add_vertical_scrollbar = FALSE,
   add_horizontal_scrollbar = TRUE,
-  add_data_label = FALSE
+  add_data_label = FALSE,
+  colors_auto_scale_up = TRUE
 )
 }
 \arguments{

@@ -33,7 +33,21 @@ print.calendar_period <- function(x, ...){
 
 #' @export
 print.tdf <- function(x, ...){
-  cat("A Time-Data-Frame (tdf) object\n\n")
+  cat("A Time-Data-Frame (tdf) object\n")
+
+  xi <- tdf_conformity_with_headline_split(x)
+
+  if(isTRUE(xi$check)){
+    cat(
+      paste0(
+        "\nInfo:-\n",
+        " * In headline-split form (",xi$indicator_name," and splits from: ",xi$from_layer,")\n\n"
+      )
+    )
+  } else {
+    cat("\n")
+  }
+
   print(tibble::as_tibble(x))
 }
 

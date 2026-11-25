@@ -143,7 +143,8 @@ viz_echarts_time_series <- function(
     add_zoom = FALSE,
     add_vertical_scrollbar = FALSE,
     add_horizontal_scrollbar = TRUE,
-    add_data_label = FALSE
+    add_data_label = FALSE,
+    colors_auto_scale_up = TRUE
 ) {
 
   # ---------------------------------------------------------
@@ -168,6 +169,11 @@ viz_echarts_time_series <- function(
     legend_type_to_col_map <- list(type1 = all_series_cols)
   }
 
+  # color tune up to required number
+  if(colors_auto_scale_up && length(all_series_cols)>length(colors)){
+    colors <- grDevices::colorRampPalette(colors)(length(all_series_cols))
+  }
+
   # ---------------------------------------------------------
   # 1. Grid Construction & Chronological Alignment
   # ---------------------------------------------------------
@@ -177,8 +183,8 @@ viz_echarts_time_series <- function(
     plot_df <- df_parsed
     plot_df$.time <- as.character(plot_df[[single_layer_col]])
   } else {
-    ordered_years <- unique(as.character(df_parsed[[year_col]]))
-    ordered_periods <- unique(as.character(df_parsed[[period_col]]))
+    ordered_years <- unique(as.character(df_parsed[[year_col]])) |> sort()
+    ordered_periods <- unique(as.character(df_parsed[[period_col]])) |> sort()
 
     full_grid <- expand.grid(
       year = factor(ordered_years, levels = ordered_years),
@@ -550,3 +556,5 @@ viz_echarts_time_series <- function(
 
   return(my_chart)
 }
+
+

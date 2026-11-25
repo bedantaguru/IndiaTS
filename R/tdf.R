@@ -1,4 +1,36 @@
 
+tdf_conformity_with_headline_split <- function(tdf){
+
+  hm <- hmap(tdf)
+
+  cns <- colnames(tdf) |> setdiff("time")
+
+  lvl <- hmap(tdf, detect_disaggregation_group = cns)
+
+  if(is.na(lvl)) return(list(check = FALSE))
+
+  if(length(lvl)!=1) return(list(check = FALSE))
+
+  # Proceed if not NA
+
+  this_lvl <- hm[[lvl]] |> unique()
+
+  # Check if all splits present
+  chk1 <- this_lvl |> intersect(cns) |> sort() |> identical(this_lvl |> sort())
+
+  rem_col <- cns |> setdiff(this_lvl)
+
+  this_indi <- hm$indicator |> unique()
+  this_indi <- this_indi[1]
+
+  chk2 <- this_indi |> identical(rem_col)
+
+  chk <- chk1 && chk2
+
+  list(check = chk, from_layer = lvl, indicator_name = this_indi)
+
+}
+
 
 is_tdf <- function(x) {
   inherits(x, tdf_class[1])

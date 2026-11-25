@@ -1503,21 +1503,38 @@ Ops.fiscal_period <- function(e1, e2) {
   if (op %in% relational_ops) {
     if(op == "==" || op == "!="){
 
+      fq1 <- frequency.fiscal_period(e1)
+
       comp_e2 <- as.character(e2)
 
       if(is.character(e2) || is_period_type(e2)){
-        comp_e2 <- as.character(
-          as_fiscal_period(e2)
-        )
-      } else if(is_date_type(e2)){
 
-        fq1 <- frequency.fiscal_period(e1)
+
+        if(length(unique(fq1))==1){
+          which_one <- unique(fq1)[1]
+          comp_e2 <- as.character(
+            as_fiscal_period(e2, frequency = which_one)
+          )
+        } else {
+          comp_e2 <- as.character(
+            as_fiscal_period(e2)
+          )
+          if(as.character(e2)!=as.character(comp_e2)){
+            message(
+              "One side is of mixed frequency. Text converted from '",
+              e2, "' to '", comp_e2, "'. Please check!"
+            )
+          }
+
+        }
+
+      } else if(is_date_type(e2)){
 
         if(length(unique(fq1))==1){
           which_one <- unique(fq1)[1]
           comp_e2 <- as_fiscal_period_for_date(e2, to_frequency = which_one)
         } else {
-          stop("Unable to convert time object since left side is of mixed frequency!", call. = FALSE)
+          stop("Unable to convert time object since one side is of mixed frequency!", call. = FALSE)
         }
 
       }

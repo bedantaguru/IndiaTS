@@ -16,8 +16,9 @@
 #'
 #' @param tdl A long-format time-series data frame containing an `hmap` attribute.
 #'   Wide-format `tdf` objects support direct map retrieval, weight retrieval,
-#'   weight validation, and hierarchy extraction via `extract_from_tdf`.
-#'   Other hierarchy operations require conversion to `tdl`.
+#'   weight validation, disaggregation-group detection via
+#'   `detect_disaggregation_group`, and hierarchy extraction via
+#'   `extract_from_tdf`. Other hierarchy operations require conversion to `tdl`.
 #' @param check_weight Logical. If `TRUE`, validates whether the attached
 #'   aggregation weights are structurally consistent with the hierarchy map.
 #'   Returns a single logical value.
@@ -212,7 +213,7 @@ hmap <- function(
   # Safety guard for wide-format tdf objects
   if (is_tdf(tdl)) {
 
-    supported <- c("tdl", "check_weight", "weight", "extract_from_tdf")
+    supported <- c("tdl", "check_weight", "weight", "extract_from_tdf", "detect_disaggregation_group")
 
     requested <- setdiff(
       names(as.list(match.call())[-1L]),

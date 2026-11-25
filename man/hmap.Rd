@@ -29,14 +29,17 @@ hmap(
   extract_from_tdf_and_convert_to_long = FALSE,
   transfer_names = FALSE,
   transfer_names_mapping = NULL,
+  check_disaggregation_layer_completeness = FALSE,
+  detailed_layer_completeness_check = TRUE,
   ...
 )
 }
 \arguments{
 \item{tdl}{A long-format time-series data frame containing an \code{hmap} attribute.
 Wide-format \code{tdf} objects support direct map retrieval, weight retrieval,
-weight validation, and hierarchy extraction via \code{extract_from_tdf}.
-Other hierarchy operations require conversion to \code{tdl}.}
+weight validation, disaggregation-group detection via
+\code{detect_disaggregation_group}, and hierarchy extraction via
+\code{extract_from_tdf}. Other hierarchy operations require conversion to \code{tdl}.}
 
 \item{check_weight}{Logical. If \code{TRUE}, validates whether the attached
 aggregation weights are structurally consistent with the hierarchy map.
@@ -129,11 +132,23 @@ only the hierarchy map.}
 dictionary when no custom mapping is supplied.}
 
 \item{transfer_names_mapping}{A custom name mapping used when
-\code{transfer_names = TRUE}. May be a named vector mapping existing names to
-replacement names, or a data frame containing \code{meta.name} and at least
-one replacement-name column. If multiple replacement-name columns are
-supplied, the first is used. If \code{NULL} or empty, the package dictionary
-is used.}
+\code{transfer_names = TRUE} (or whenever a non-\code{NULL} mapping is supplied).
+May be a named vector mapping existing names to replacement names, or a
+data frame containing \code{meta.name} and at least one replacement-name column.
+If multiple replacement-name columns are supplied, the first is used. If
+\code{NULL} or empty, the package dictionary is used.}
+
+\item{check_disaggregation_layer_completeness}{Logical. If \code{TRUE}, checks
+whether each disaggregation layer present in \code{tdl} contains all expected
+component series defined in the attached hierarchy map, for every \code{time},
+\code{meta.release_tag}, and \code{meta.price_basis} combination.}
+
+\item{detailed_layer_completeness_check}{Logical. Used when
+\code{check_disaggregation_layer_completeness = TRUE}. If \code{TRUE} (the default),
+always computes row-level missing-series details (\code{missed_data_details})
+against \code{value.level}. If \code{FALSE}, skips the detailed join when no
+component-count mismatch is detected, returning \code{NULL} for
+\code{missed_data_details}.}
 
 \item{...}{Operation-specific arguments passed to underlying functions.
 For \code{retrieve_weight}: \code{allow_discrepancy} allows an OLS intercept,
@@ -162,13 +177,20 @@ partial-missingness, and series-continuity summaries.
 \code{sync_data}, \code{resync_data}, \code{set_settings}, and \code{transfer_names}:}
 The modified \code{tdl} object.
 \item \strong{\code{get_settings}:} The requested setting value, if found.
+\item \strong{\code{check_disaggregation_layer_completeness}:} A list with elements
+\code{any_missed} (logical), \code{missed_data} (data frame of incomplete
+\code{time}/\code{meta.release_tag}/\code{meta.price_basis}/\code{meta.disaggregation_group}
+combinations), and \code{missed_data_details} (data frame of rows with missing
+\code{value.level}, or \code{NULL} when \code{any_missed} is \code{FALSE} and
+\code{detailed_layer_completeness_check = FALSE}).
 }
 }
 \description{
 \code{hmap()} is the dispatcher for interacting with the hierarchy map (\code{hmap})
 attached to a long-format time-series data frame (\code{tdl}). It can extract
 the map, estimate or retrieve weights, inspect hierarchy structure, identify
-disaggregation groups, transfer names, or modify and compact the hierarchy.
+disaggregation groups, check layer completeness, transfer names, or modify
+and compact the hierarchy.
 }
 \details{
 \strong{Operation Priority:}
@@ -178,7 +200,8 @@ disaggregation groups, transfer names, or modify and compact the hierarchy.
 \code{prune_data} / \code{add_disaggregation_group_rank} /
 \code{prune_to_common_granular_disaggregation_group} > \code{sync_data} >
 \code{resync_data} > \code{set_settings} > \code{get_settings} > \code{missing_summary} >
-\code{extract_from_tdf} > \code{transfer_names}.
+\code{extract_from_tdf} > \code{transfer_names} >
+\code{check_disaggregation_layer_completeness}.
 If no operation is requested, the raw hierarchy map attached to \code{tdl}
 is returned.
 
@@ -194,9 +217,9 @@ on the right-hand side (RHS). Examples:
 \item \strong{Vector of formulas:} \code{add = c(Parent1 ~ C1 + C2, Parent2 ~ C3 + C4)}
 \item \strong{Named list:} \code{add = list(custom_layer = Parent ~ C1 + C2)}
 }
-For unnamed formulas, the disaggregation-group name can be inferred from
-the parent variable. Unmentioned series in the target group are mapped
-to themselves to preserve the existing mappings.
+For unnamed formulas, the disaggregation-group name defaults to
+\code{user_defined_disaggregation_group}. Unmentioned series in the target group
+are mapped to themselves to preserve the existing mappings.
 
 \strong{Key Concepts:}
 \itemize{
@@ -216,5 +239,9 @@ other layers. \code{resync_data} requests both operations in sequence.
 \item \strong{Name transfer:} \code{transfer_names} updates series names in the data,
 hierarchy map, and associated weight mappings according to the supplied
 mapping or the package dictionary.
+\item \strong{Layer completeness:} \code{check_disaggregation_layer_completeness}
+compares the distinct series count in each present disaggregation layer
+against the expected count in the hierarchy map and optionally flags
+missing \code{value.level} entries.
 }
 }
