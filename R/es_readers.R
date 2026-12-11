@@ -291,6 +291,20 @@ es_convert_gva_common <- function(
     hmap <- es_load_predefined_data("hmap_gva")
   }
 
+  na_block <- dat |>
+    dplyr::filter(is.na(constant_price) | is.na(current_price))
+
+  if (NROW(na_block) > 0L) {
+    message(
+      stringr::str_c(
+        NROW(na_block),
+        " row(s) contain NA in constant_price or current_price and will be removed."
+      )
+    )
+    dat <- dat |>
+      dplyr::filter(!is.na(constant_price), !is.na(current_price))
+  }
+
   # column name cleaning
   colnames(dat) <- str_clean(colnames(dat), no_space = TRUE)
 
