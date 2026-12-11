@@ -1,5 +1,7 @@
 test_that("NAS long series works", {
 
+  skip_if_limited()
+
   nas_full <- readRDS(test_path("testdata", "gdp_gva_long.rds"))
 
   nas_full_tdl <- nas_full |> purrr::map_depth(2, es_convert_composite)
@@ -123,6 +125,8 @@ test_that("NAS long series works", {
 
 
 test_that("NAS long series works on public functions", {
+
+  skip_if_limited()
 
   nas_full <- readRDS(test_path("testdata", "gdp_gva_long.rds"))
 

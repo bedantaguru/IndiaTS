@@ -1,4 +1,7 @@
 test_that("IIP works", {
+
+  skip_if_limited()
+
   iip_raw <- readRDS(test_path("testdata", "iip.rds"))
 
   iip <- iip_raw |> as_tdf()

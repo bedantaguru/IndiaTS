@@ -458,25 +458,40 @@ as_fiscal_period <- function(
     all_numeric_chars <- TRUE
   }
 
-  if(is_all_digits_or_na(x)){
+  if(is.character(x) && any(!is.na(x)) && is_all_digits_or_na(x)){
     all_numeric_chars <- TRUE
   }
 
-  x <- stringr::str_squish(x)
-  x <- add_num_alpha_space(x)
+  # Only clean text: str_squish() would turn Date / calendar_period into character
+  if(is.character(x) && !inherits(x, calendar_period_class[1])){
+    x <- stringr::str_squish(x)
+    x <- add_num_alpha_space(x)
+  }
 
   if(all_numeric_chars){
-    message(
-      "Input is numeric (or numeric-only character) and will be parsed in priority order: ",
-      "YYYYMM, MMYYYY, or Excel serial date numbers. ",
-      "If this is not expected, please verify your input."
-    )
+    # # Not required
+    # message(
+    #   "Input is numeric (or numeric-only character) and will be parsed in priority order: ",
+    #   "YYYYMM, MMYYYY, or Excel serial date numbers. ",
+    #   "If this is not expected, please verify your input."
+    # )
 
     # Seq : 202503 YYYYMM types where year is at least 1800 or higher
     # or MMYYYY format
     # add excel type also
 
     x1 <- format_YYYYMM_date(x)
+
+    # YYYYMM / MMYYYY values carry month-level detail. If every non-NA input
+    # matched and no frequency was requested, let the dates decide; fall back
+    # to month only when that is not possible (a single date such as
+    # "202202", or irregular / mixed gaps).
+    if(is.null(frequency) && any(!is.na(x1)) && all(!is.na(x1) | is.na(x))){
+      fq_x1 <- frequency.Date(as.Date(x1))
+      if(is.na(fq_x1) || fq_x1 == "mixed"){
+        frequency <- "month"
+      }
+    }
 
     if(mean(!is.na(x1))<0.5){
       x2 <- as_fiscal_period_for_txt_via_date_chars(x, enable_xl_date = TRUE)

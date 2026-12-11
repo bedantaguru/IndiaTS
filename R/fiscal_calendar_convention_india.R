@@ -1045,11 +1045,15 @@ as_fiscal_period_for_txt_via_date_chars <- function(
   fdt <- tryCatch(
     as_fiscal_period_for_date(xdt, with_year = with_year, to_frequency = to_frequency),
     error = function(e){
-      message(e$message)
-      rep(NA, length(x))
+      # Do not report here: a later route (e.g. calendar period) may still
+      # succeed. The caller reports this only if values remain unresolved.
+      out <- rep(NA, length(x))
+      attr(out, "failure_message") <- conditionMessage(e)
+      out
     }
   )
 
+  fdt
 }
 
 
@@ -1131,6 +1135,7 @@ as_fiscal_period_for_txt <- function(
   # Alternatively it should be omni-channel conversion (via all routes)
 
   still_na <- is.na(xout)
+  date_route_failure <- NULL
 
   if (any(still_na)) {
 
@@ -1140,6 +1145,7 @@ as_fiscal_period_for_txt <- function(
       with_year = with_year,
       to_frequency = to_frequency
     )
+    date_route_failure <- attr(via_date_result, "failure_message")
     xout[still_na] <- ifelse(!is.na(via_date_result), via_date_result, xout[still_na])
 
     still_na <- is.na(xout)
@@ -1154,6 +1160,12 @@ as_fiscal_period_for_txt <- function(
       to_frequency = to_frequency
     )
     xout[still_na] <- ifelse(!is.na(via_cp_result), via_cp_result, xout[still_na])
+  }
+
+  # Report the date route's failure only if some non-NA inputs are still
+  # unresolved after all routes
+  if (!is.null(date_route_failure) && any(is.na(xout) & !is.na(x))) {
+    message(date_route_failure)
   }
 
   class(xout) <- fiscal_period_class
@@ -1283,7 +1295,10 @@ as_fiscal_period_for_date <- function(x, with_year = TRUE, to_frequency = NULL) 
     if(is.na(fq)) fq <- to_frequency
     if(fq =="mixed") fq <- to_frequency
     if(to_frequency!=fq){
-      message(paste0("Determined frequency:", fq, " and requested frequency:", to_frequency, " are different!"))
+      message(paste0("Determined frequency:", fq, " and requested frequency:", to_frequency,
+                     " are different! Using requested frequency."))
+      # Requested frequency takes precedence over the detected one
+      fq <- to_frequency
     }
   }
 

@@ -1,5 +1,7 @@
 test_that("gva numbers match", {
 
+  skip_if_limited()
+
   d1 <- readRDS(test_path("testdata", "base_rev_gva.rds"))
   d2 <- readRDS(test_path("testdata", "qtr_base_rev_gva.rds"))
 
