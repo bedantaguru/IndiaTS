@@ -15,6 +15,7 @@ es_convert_gva_proc1 <- function(dn, hmap) {
   if(NROW(dn) == 0) return(tibble::tibble())
 
   dout <- es_convert_gva_proc1_part(dn, hmap)
+  dout2 <- NULL
   it <- 0
 
   # Repeat for completeness attempt
@@ -39,8 +40,6 @@ es_convert_gva_proc1 <- function(dn, hmap) {
 
 
   if(NROW(d_not_done)>0){
-    # TODO # Start it need to check
-    # Kept old copy in "IndiaTS Accumulate"
 
     done_lvls <- dout |> dplyr::distinct(meta.name, meta.disaggregation_group) |>
       tidyr::pivot_wider(names_from = meta.disaggregation_group, values_from = meta.name, values_fn = list)

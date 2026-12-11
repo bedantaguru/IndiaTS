@@ -13,6 +13,52 @@ is_period_type <- function(x){
   inherits(x, calendar_period_class[1]) || inherits(x, fiscal_period_class[1])
 }
 
+is_all_digits_or_na <- function(x) {
+  x <- as.character(x)
+  u <- unique(x)
+  all(is.na(u) | stringr::str_detect(u, "^[0-9]+$"))
+}
+
+add_num_alpha_space <- function(
+    x,
+    exclude = c(
+      "(?<![[:alpha:]])Q[1-4](?![0-9])",                               # Quarters: Q1-Q4
+      "(?<![[:alpha:]])H[1-2](?![0-9])",                               # Half-years: H1-H2
+      "(?<![[:alpha:]])(?:FY|CY|AY)(?:[0-9]{4}|[0-9]{2})(?![0-9])",    # Fiscal/Calendar/Assessment years: FY25, CY2024
+      "(?<![[:alpha:]])M(?:1[0-2]|0?[1-9])(?![0-9])",                  # Months: M1-M12, M01-M12
+      "(?<![[:alpha:]])W(?:5[0-3]|[1-4][0-9]|0?[1-9])(?![0-9])",       # Weeks: W1-W53
+      "(?<![[:alpha:]])T[1-3](?![0-9])",                               # Trimesters: T1-T3
+      "(?<![[:alpha:]])S[1-2](?![0-9])",                               # Semesters: S1-S2
+      "(?<![0-9])[0-9]+(?:st|nd|rd|th)(?![[:alpha:]])",                # Ordinals: 1st, 2nd, 3rd, 4th
+      "(?<![0-9])(?:1[0-2]|0?[1-9])(?:am|pm)(?![[:alpha:]])"           # 12h time: 9am, 12pm
+    ),
+    ignore_case = TRUE
+) {
+  x_chr <- as.character(x)
+  u <- unique(x_chr)
+
+  boundary_re <- "(?<=[0-9])(?=[[:alpha:]])|(?<=[[:alpha:]])(?=[0-9])"
+  res <- u
+
+  if (length(exclude) > 0L) {
+    protected_re <- stringr::regex(
+      stringr::str_c(exclude, collapse = "|"),
+      ignore_case = ignore_case
+    )
+    # Temporarily shield internal boundaries inside protected tokens
+    res <- stringr::str_replace_all(
+      res,
+      protected_re,
+      \(m) stringr::str_replace_all(m, boundary_re, "\u0001")
+    )
+  }
+
+  res <- res |>
+    stringr::str_replace_all(boundary_re, " ") |>
+    stringr::str_remove_all("\u0001")
+
+  res[match(x_chr, u)]
+}
 
 str_clean <- function(x,
                       allow_numbers = TRUE,

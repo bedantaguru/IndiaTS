@@ -451,6 +451,62 @@ as_fiscal_period <- function(
     frequency = NULL,
     omni_channel_conversion = TRUE) {
 
+  all_numeric_chars <- FALSE
+
+  if(is.numeric(x)){
+    x <- as.character(x)
+    all_numeric_chars <- TRUE
+  }
+
+  if(is_all_digits_or_na(x)){
+    all_numeric_chars <- TRUE
+  }
+
+  x <- stringr::str_squish(x)
+  x <- add_num_alpha_space(x)
+
+  if(all_numeric_chars){
+    message(
+      "Input is numeric (or numeric-only character) and will be parsed in priority order: ",
+      "YYYYMM, MMYYYY, or Excel serial date numbers. ",
+      "If this is not expected, please verify your input."
+    )
+
+    # Seq : 202503 YYYYMM types where year is at least 1800 or higher
+    # or MMYYYY format
+    # add excel type also
+
+    x1 <- format_YYYYMM_date(x)
+
+    if(mean(!is.na(x1))<0.5){
+      x2 <- as_fiscal_period_for_txt_via_date_chars(x, enable_xl_date = TRUE)
+    } else{
+      # In this case majority is already in YYYYMM or MMYYYY format so no further verification is required.
+      x2 <- rep(NA, times = length(x1))
+    }
+
+    x1[is.na(x1)]<- x2[is.na(x1)]
+
+    frac_before <- mean(!is.na(x))
+    frac_after <- mean(!is.na(x1))
+
+    if (frac_before > 0 && frac_after < frac_before * (2 / 3)) {
+      if (frac_after == 0) {
+        message("All non-NA values became NA during format pattern casting.")
+      } else {
+        loss_pct <- round((1 - frac_after / frac_before) * 100, 1)
+        message(
+          stringr::str_c(
+            "More than one-third of non-NA values (", loss_pct,
+            "%) were lost during format pattern casting."
+          )
+        )
+      }
+    }
+
+    x<- x1
+  }
+
   if(!is.null(frequency)){
     # Use target frequency (to be used mainly for as_fiscal_period_for_date case directly or via as_fiscal_period_for_txt)
     frequency <- match.arg(frequency, c("month","quarter","halfyear","year"))
@@ -470,7 +526,7 @@ as_fiscal_period <- function(
           to_frequency = frequency,
           omni_channel_conversion = omni_channel_conversion)
       } else {
-        stop("Input must be a date, calendar_period, or character vector.", call. = FALSE)
+        stop("Input must be a date, calendar_period, or character (or coercible to character) vector.", call. = FALSE)
       }
     }
   }

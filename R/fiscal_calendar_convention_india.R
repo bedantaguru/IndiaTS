@@ -1,7 +1,7 @@
 
 .current_fixed_date <- as.Date("2026-01-01")
 
-extract_month_only <- function(x, warn = TRUE, strip_alpha_num = TRUE) {
+extract_month_only <- function(x, warn = FALSE, strip_alpha_num = TRUE) {
 
   n <- length(x)
   out <- rep(NA_integer_, n)
@@ -75,7 +75,7 @@ extract_month_only <- function(x, warn = TRUE, strip_alpha_num = TRUE) {
   out
 }
 
-extract_month <- function(x, warn = TRUE, fy_over_two_century = TRUE, strip_alpha_num = TRUE) {
+extract_month <- function(x, warn = FALSE, fy_over_two_century = TRUE, strip_alpha_num = TRUE) {
 
   n <- length(x)
 
@@ -1031,6 +1031,7 @@ as_fiscal_period_for_txt_via_date_chars <- function(
 
   if(enable_xl_date){
     # Note: warnings are suppressed as these are part of heuristics
+    # Excel date type conversion
     xdt <- suppressWarnings(
       janitor::convert_to_date(
         as.character(x),
@@ -1044,6 +1045,7 @@ as_fiscal_period_for_txt_via_date_chars <- function(
   fdt <- tryCatch(
     as_fiscal_period_for_date(xdt, with_year = with_year, to_frequency = to_frequency),
     error = function(e){
+      message(e$message)
       rep(NA, length(x))
     }
   )
@@ -1118,8 +1120,12 @@ as_fiscal_period_for_txt <- function(
 
 
   if(homogeneous_frequency_priority && is.null(to_frequency)){
-    # Enforce homogeneous frequency
-    to_frequency <- frequency.fiscal_period(xout, singular = TRUE)
+    # Enforce homogeneous frequency (only when a real frequency was detected;
+    # "mixed" here can also mean nothing parsed at all, e.g. Excel serials)
+    fq_detected <- frequency.fiscal_period(xout, singular = TRUE)
+    if(fq_detected %in% c("month", "quarter", "halfyear", "year")){
+      to_frequency <- fq_detected
+    }
   }
 
   # Alternatively it should be omni-channel conversion (via all routes)
@@ -1269,6 +1275,9 @@ as_fiscal_period_for_txt_plain <- function(
 as_fiscal_period_for_date <- function(x, with_year = TRUE, to_frequency = NULL) {
 
   fq <- frequency.Date(x)
+
+  # "mixed" is not a valid target frequency; treat it as no request
+  if(identical(to_frequency, "mixed")) to_frequency <- NULL
 
   if(!is.null(to_frequency)){
     if(is.na(fq)) fq <- to_frequency
@@ -1516,6 +1525,43 @@ freq_info_for_two_freqs <- function(freq1, freq2){
   }
 
   lo
+}
+
+
+format_YYYYMM_date <- function(x, min_year = 1900L, max_year = 2100L, as_date = FALSE) {
+  x_clean <- x |>
+    as.character() |>
+    stringr::str_trim()
+
+  # Deduplicate before regex/string ops, then map back via match()
+  u <- unique(x_clean)
+  valid <- !is.na(u) & stringr::str_detect(u, "^[0-9]{6}$")
+  res <- rep(NA_character_, length(u))
+
+  if (any(valid)) {
+    uv <- u[valid]
+
+    # Priority 1: YYYYMM
+    y1_str <- stringr::str_sub(uv, 1L, 4L)
+    m1_str <- stringr::str_sub(uv, 5L, 6L)
+    is_ym <- (as.integer(y1_str) >= min_year & as.integer(y1_str) <= max_year) &
+      (as.integer(m1_str) >= 1L & as.integer(m1_str) <= 12L)
+
+    # Priority 2: MMYYYY
+    m2_str <- stringr::str_sub(uv, 1L, 2L)
+    y2_str <- stringr::str_sub(uv, 3L, 6L)
+    is_my <- (as.integer(y2_str) >= min_year & as.integer(y2_str) <= max_year) &
+      (as.integer(m2_str) >= 1L & as.integer(m2_str) <= 12L)
+
+    res[valid] <- dplyr::case_when(
+      is_ym ~ stringr::str_c(y1_str, "-", m1_str, "-01"),
+      is_my ~ stringr::str_c(y2_str, "-", m2_str, "-01"),
+      .default = NA_character_
+    )
+  }
+
+  out <- res[match(x_clean, u)]
+  if (as_date) as.Date(out) else out
 }
 
 
