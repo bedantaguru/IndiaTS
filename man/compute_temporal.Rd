@@ -16,36 +16,107 @@ compute_temporal(
 )
 }
 \arguments{
-\item{linked_tdf_long}{A temporally linked \code{tdf_long} object, typically
-returned by \code{temporal_link()}.}
+\item{linked_tdf_long}{A temporally linked object, typically returned by
+\code{temporal_link()}: a named list containing \code{low_freq} and \code{high_freq},
+each a \code{tdf_long} object. The two members hold the benchmark series at the
+lower frequency and its linked observations at the higher frequency.}
 
-\item{implied_figures}{Logical. If \code{TRUE}, computes implied missing
-high-frequency observations via \code{compute_implied()}.}
+\item{implied_figures}{Logical action flag, default \code{FALSE}. Set to \code{TRUE}
+to infer and append a missing high-frequency observation when the linked
+low-frequency benchmark and the other observations in that low-frequency
+period imply its value. Returns the linked pair with the inferred row(s)
+added to \code{high_freq}.}
 
-\item{tally_data}{Logical. If \code{TRUE}, returns the aligned tally data
-frame via \code{get_temporal_tally_data()}.}
+\item{tally_data}{Logical action flag, default \code{FALSE}. Set to \code{TRUE} to
+return a data frame joining the high- and low-frequency values at the
+frequency selected by \code{tally_data_to_lower_frequency}.}
 
-\item{tally_data_to_lower_frequency}{Logical. Passed to \code{to_lower_frequency}
-when \code{tally_data = TRUE} (ignored otherwise).}
+\item{tally_data_to_lower_frequency}{Logical setting for the \code{tally_data}
+action, default \code{FALSE}. \code{FALSE} returns high-frequency rows with their
+linked low-frequency values attached; \code{TRUE} first aggregates the
+high-frequency values to the low-frequency frequency. Ignored unless
+\code{tally_data = TRUE}.}
 
-\item{discrepancy}{Logical. If \code{TRUE}, computes temporal discrepancies
-via \code{compute_temporal_discrepancy(check_it = FALSE)}.}
+\item{discrepancy}{Logical action flag, default \code{FALSE}. Set to \code{TRUE} to
+return low-frequency comparisons with the aggregated high-frequency value
+and the absolute and percentage temporal discrepancy columns added.}
 
-\item{discrepancy_diagnostics}{Logical. If \code{TRUE}, computes temporal
-balance diagnostics via \code{compute_temporal_discrepancy(check_it = TRUE)}.}
+\item{discrepancy_diagnostics}{Logical action flag, default \code{FALSE}. Set
+to \code{TRUE} to return the temporal discrepancy scores, the pass/fail
+balance flag, and the comparison data used to calculate them.}
 
-\item{dual_discrepancy_diagnostics}{Logical. If \code{TRUE}, checks both
-cross-sectional and temporal coherence via \code{ctbalance_check_self_method()}.}
+\item{dual_discrepancy_diagnostics}{Logical action flag, default \code{FALSE}.
+Set to \code{TRUE} to return a nested diagnostic summary of temporal and
+cross-sectional coherence at both frequencies, without changing the data.}
 
-\item{resolve_dual_discrepancy}{Logical. If \code{TRUE}, reconciles
-cross-sectional and temporal discrepancies via
-\code{resolve_cross_sectional_and_temporal_discrepancy()}.}
+\item{resolve_dual_discrepancy}{Logical action flag, default \code{FALSE}. Set
+to \code{TRUE} to attempt to adjust the linked series so their temporal
+benchmarks and cross-sectional component totals agree. Returns the linked
+pair with the reconciled values.}
 }
 \value{
-Depends on the selected action: a temporally linked \code{tdf_long}
-object, a tally/discrepancy data frame, or a diagnostics list.
+The result type depends on the single selected action:
+\itemize{
+\item \code{implied_figures}: a named linked list with the original
+\code{low_freq} member and the updated \code{high_freq} member.
+\item \code{tally_data}: a data frame at the selected comparison frequency,
+containing only observations matched by the join.
+\item \code{discrepancy}: a low-frequency comparison data frame with
+\code{value.temporal_discrepancy} and \code{value.temporal_discrepancy_pct}.
+\item \code{discrepancy_diagnostics}: a list with \code{score_1}, \code{score_2},
+\code{is_temporally_balanced}, and \code{check_data}.
+\item \code{dual_discrepancy_diagnostics}: a nested list of temporal and
+cross-sectional diagnostics, an overall score, and \code{is_balanced}.
+\item \code{resolve_dual_discrepancy}: a linked list with reconciled
+\code{low_freq} and \code{high_freq} members.
+}
 }
 \description{
-Single entry point for running temporal calculations, diagnostics, and
-cross-temporal reconciliation on a temporally linked \code{tdf_long} pair.
+Runs one selected operation on a temporally linked pair of time series:
+calculate implied high-frequency observations, return aligned tally data,
+report temporal discrepancies, calculate balance diagnostics, or reconcile
+cross-sectional and temporal discrepancies.
+}
+\details{
+Exactly one of the six action arguments (\code{implied_figures}, \code{tally_data},
+\code{discrepancy}, \code{discrepancy_diagnostics}, \code{dual_discrepancy_diagnostics},
+or \code{resolve_dual_discrepancy}) must be \code{TRUE}. If none or more than one is
+\code{TRUE}, the function raises an error. These flags select the operation; they
+do not combine operations in a single call.
+
+When \code{tally_data = TRUE}, \code{tally_data_to_lower_frequency} controls the
+frequency of the returned joined data. With its default \code{FALSE}, each
+high-frequency row is joined to its matching low-frequency benchmark, and
+low-frequency columns that overlap are suffixed with \verb{_from_low}. With
+\code{TRUE}, the high-frequency series is aggregated to the low-frequency
+frequency and joined to the low-frequency observations; overlapping
+aggregated columns are suffixed with \verb{_from_high}. Both joins retain only
+matching observations. This option has no effect for the other five actions.
+
+The \code{discrepancy} action compares the low-frequency value with the
+aggregated value of its matched high-frequency observations (using the
+temporal aggregation rules for the series). It adds
+\code{value.temporal_discrepancy}
+(aggregated high-frequency value minus low-frequency value) and
+\code{value.temporal_discrepancy_pct} (that difference as a percentage of the
+low-frequency value) to the low-frequency comparison data.
+
+The \code{discrepancy_diagnostics} action returns a list containing \code{score_1},
+the mean absolute percentage discrepancy; \code{score_2}, the share of
+comparisons whose absolute percentage discrepancy is greater than 1\%;
+\code{is_temporally_balanced}, a logical flag; and \code{check_data}, the comparison
+data with discrepancy columns. The flag is \code{TRUE} only when \code{score_1 < 1},
+\code{score_2 < 0.5}, and every absolute percentage discrepancy is below 2\%.
+
+\code{dual_discrepancy_diagnostics} evaluates temporal discrepancy as well as
+cross-sectional coherence at both frequencies. It returns a nested list
+with temporal diagnostics, cross-sectional diagnostics for high and low
+frequencies, an overall score, and an \code{is_balanced} flag. The score is a
+diagnostic summary, not a revised data set.
+
+\code{resolve_dual_discrepancy} returns an updated linked pair after attempting
+to reconcile cross-sectional component totals and temporal benchmarks. The
+current resolver expects the data to contain the \code{indicator} total group
+and exactly one component disaggregation group; it stops if that structure
+is not present.
 }

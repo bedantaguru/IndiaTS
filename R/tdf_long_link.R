@@ -621,29 +621,100 @@ resolve_cross_sectional_and_temporal_discrepancy <- function(linked_tdf_long) {
 #' Temporal Operations on Linked Time Series
 #'
 #' @description
-#' Single entry point for running temporal calculations, diagnostics, and
-#' cross-temporal reconciliation on a temporally linked \code{tdf_long} pair.
+#' Runs one selected operation on a temporally linked pair of time series:
+#' calculate implied high-frequency observations, return aligned tally data,
+#' report temporal discrepancies, calculate balance diagnostics, or reconcile
+#' cross-sectional and temporal discrepancies.
 #'
-#' @param linked_tdf_long A temporally linked \code{tdf_long} object, typically
-#'   returned by \code{temporal_link()}.
-#' @param implied_figures Logical. If \code{TRUE}, computes implied missing
-#'   high-frequency observations via \code{compute_implied()}.
-#' @param tally_data Logical. If \code{TRUE}, returns the aligned tally data
-#'   frame via \code{get_temporal_tally_data()}.
-#' @param tally_data_to_lower_frequency Logical. Passed to \code{to_lower_frequency}
-#'   when \code{tally_data = TRUE} (ignored otherwise).
-#' @param discrepancy Logical. If \code{TRUE}, computes temporal discrepancies
-#'   via \code{compute_temporal_discrepancy(check_it = FALSE)}.
-#' @param discrepancy_diagnostics Logical. If \code{TRUE}, computes temporal
-#'   balance diagnostics via \code{compute_temporal_discrepancy(check_it = TRUE)}.
-#' @param dual_discrepancy_diagnostics Logical. If \code{TRUE}, checks both
-#'   cross-sectional and temporal coherence via \code{ctbalance_check_self_method()}.
-#' @param resolve_dual_discrepancy Logical. If \code{TRUE}, reconciles
-#'   cross-sectional and temporal discrepancies via
-#'   \code{resolve_cross_sectional_and_temporal_discrepancy()}.
+#' @details
+#' Exactly one of the six action arguments (`implied_figures`, `tally_data`,
+#' `discrepancy`, `discrepancy_diagnostics`, `dual_discrepancy_diagnostics`,
+#' or `resolve_dual_discrepancy`) must be `TRUE`. If none or more than one is
+#' `TRUE`, the function raises an error. These flags select the operation; they
+#' do not combine operations in a single call.
 #'
-#' @return Depends on the selected action: a temporally linked \code{tdf_long}
-#'   object, a tally/discrepancy data frame, or a diagnostics list.
+#' When `tally_data = TRUE`, `tally_data_to_lower_frequency` controls the
+#' frequency of the returned joined data. With its default `FALSE`, each
+#' high-frequency row is joined to its matching low-frequency benchmark, and
+#' low-frequency columns that overlap are suffixed with `_from_low`. With
+#' `TRUE`, the high-frequency series is aggregated to the low-frequency
+#' frequency and joined to the low-frequency observations; overlapping
+#' aggregated columns are suffixed with `_from_high`. Both joins retain only
+#' matching observations. This option has no effect for the other five actions.
+#'
+#' The `discrepancy` action compares the low-frequency value with the
+#' aggregated value of its matched high-frequency observations (using the
+#' temporal aggregation rules for the series). It adds
+#' `value.temporal_discrepancy`
+#' (aggregated high-frequency value minus low-frequency value) and
+#' `value.temporal_discrepancy_pct` (that difference as a percentage of the
+#' low-frequency value) to the low-frequency comparison data.
+#'
+#' The `discrepancy_diagnostics` action returns a list containing `score_1`,
+#' the mean absolute percentage discrepancy; `score_2`, the share of
+#' comparisons whose absolute percentage discrepancy is greater than 1%;
+#' `is_temporally_balanced`, a logical flag; and `check_data`, the comparison
+#' data with discrepancy columns. The flag is `TRUE` only when `score_1 < 1`,
+#' `score_2 < 0.5`, and every absolute percentage discrepancy is below 2%.
+#'
+#' `dual_discrepancy_diagnostics` evaluates temporal discrepancy as well as
+#' cross-sectional coherence at both frequencies. It returns a nested list
+#' with temporal diagnostics, cross-sectional diagnostics for high and low
+#' frequencies, an overall score, and an `is_balanced` flag. The score is a
+#' diagnostic summary, not a revised data set.
+#'
+#' `resolve_dual_discrepancy` returns an updated linked pair after attempting
+#' to reconcile cross-sectional component totals and temporal benchmarks. The
+#' current resolver expects the data to contain the `indicator` total group
+#' and exactly one component disaggregation group; it stops if that structure
+#' is not present.
+#'
+#' @param linked_tdf_long A temporally linked object, typically returned by
+#'   `temporal_link()`: a named list containing `low_freq` and `high_freq`,
+#'   each a `tdf_long` object. The two members hold the benchmark series at the
+#'   lower frequency and its linked observations at the higher frequency.
+#' @param implied_figures Logical action flag, default `FALSE`. Set to `TRUE`
+#'   to infer and append a missing high-frequency observation when the linked
+#'   low-frequency benchmark and the other observations in that low-frequency
+#'   period imply its value. Returns the linked pair with the inferred row(s)
+#'   added to `high_freq`.
+#' @param tally_data Logical action flag, default `FALSE`. Set to `TRUE` to
+#'   return a data frame joining the high- and low-frequency values at the
+#'   frequency selected by `tally_data_to_lower_frequency`.
+#' @param tally_data_to_lower_frequency Logical setting for the `tally_data`
+#'   action, default `FALSE`. `FALSE` returns high-frequency rows with their
+#'   linked low-frequency values attached; `TRUE` first aggregates the
+#'   high-frequency values to the low-frequency frequency. Ignored unless
+#'   `tally_data = TRUE`.
+#' @param discrepancy Logical action flag, default `FALSE`. Set to `TRUE` to
+#'   return low-frequency comparisons with the aggregated high-frequency value
+#'   and the absolute and percentage temporal discrepancy columns added.
+#' @param discrepancy_diagnostics Logical action flag, default `FALSE`. Set
+#'   to `TRUE` to return the temporal discrepancy scores, the pass/fail
+#'   balance flag, and the comparison data used to calculate them.
+#' @param dual_discrepancy_diagnostics Logical action flag, default `FALSE`.
+#'   Set to `TRUE` to return a nested diagnostic summary of temporal and
+#'   cross-sectional coherence at both frequencies, without changing the data.
+#' @param resolve_dual_discrepancy Logical action flag, default `FALSE`. Set
+#'   to `TRUE` to attempt to adjust the linked series so their temporal
+#'   benchmarks and cross-sectional component totals agree. Returns the linked
+#'   pair with the reconciled values.
+#'
+#' @return The result type depends on the single selected action:
+#'   \itemize{
+#'     \item `implied_figures`: a named linked list with the original
+#'     `low_freq` member and the updated `high_freq` member.
+#'     \item `tally_data`: a data frame at the selected comparison frequency,
+#'     containing only observations matched by the join.
+#'     \item `discrepancy`: a low-frequency comparison data frame with
+#'     `value.temporal_discrepancy` and `value.temporal_discrepancy_pct`.
+#'     \item `discrepancy_diagnostics`: a list with `score_1`, `score_2`,
+#'     `is_temporally_balanced`, and `check_data`.
+#'     \item `dual_discrepancy_diagnostics`: a nested list of temporal and
+#'     cross-sectional diagnostics, an overall score, and `is_balanced`.
+#'     \item `resolve_dual_discrepancy`: a linked list with reconciled
+#'     `low_freq` and `high_freq` members.
+#'   }
 #'
 #' @export
 compute_temporal <- function(
