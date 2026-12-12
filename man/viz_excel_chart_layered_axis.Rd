@@ -31,18 +31,21 @@ viz_excel_chart_layered_axis(
   legend_type = c("type1", "type2"),
   data_label_till = 1,
   add_points = FALSE,
-  unit_for_summary = ""
+  unit_for_summary = "",
+  is_combo_chart = FALSE,
+  combo_chart_types = NULL
 )
 }
 \arguments{
-\item{d}{A data frame containing key axis columns (\code{year_col} and \code{period_col}
-by default, or \code{single_layer_col} if \code{single_layered = TRUE}) and one numeric
-column per series. Every column other than the key columns becomes a
-series, in order, and its column name is used as the series name.}
+\item{d}{A data frame containing key axis columns (\code{year_col} and
+\code{period_col} by default, or \code{single_layer_col} if \code{single_layered = TRUE})
+and one numeric column per series. Every column other than the key columns
+becomes a series, in order, and its column name is used as the series name.}
 
 \item{file}{Output path for the \code{.xlsx} file.}
 
-\item{title, subtitle}{Chart title and (smaller, italic) subtitle. Pass \code{NULL} to disable either or both.}
+\item{title, subtitle}{Chart title and (smaller, italic) subtitle. Pass \code{NULL}
+to disable either or both.}
 
 \item{sheet}{Worksheet name.}
 
@@ -57,20 +60,21 @@ and its average-box bullet.}
 \item{ymin, ymax}{Value-axis limits. If \code{NULL} they are inferred from the data
 as rounded "nice" bounds.}
 
-\item{digits}{Number of decimals. Values are rounded to \code{digits}, and both the
-data cells and the end-point labels are formatted to show exactly that many
-decimals (so e.g. \code{18} displays as \code{18.0}). Default \code{1}.}
+\item{digits}{Number of decimals. Values are rounded to \code{digits}, and both
+the data cells and the end-point labels are formatted to show exactly that
+many decimals (so e.g. \code{18} displays as \code{18.0}). Default \code{1}.}
 
-\item{show_avg}{Logical; draw the rounded-rectangle average box. Default \code{TRUE}.}
+\item{show_avg}{Logical; draw the rounded-rectangle average box. Default
+\code{TRUE}.}
 
 \item{avg_label}{Heading shown inside the average box.}
 
 \item{avg_window}{Number of trailing \emph{complete} periods averaged per series
 (8 quarters = 2 years; use 4 for half-yearly, 12 for monthly). Default \code{8}.}
 
-\item{add_footnote}{Logical; if \code{TRUE} \emph{and} at least one period is incomplete
-(\code{*}), a footnote is added to the chart. If there is no \code{*} in the data the
-footnote is never shown. Default \code{TRUE}.}
+\item{add_footnote}{Logical; if \code{TRUE} \emph{and} at least one period is
+incomplete (\code{*}), a footnote is added to the chart. If there is no \code{*} in
+the data the footnote is never shown. Default \code{TRUE}.}
 
 \item{footnote_msg}{Footnote text, used only when the footnote is shown.}
 
@@ -81,16 +85,18 @@ circle U+2022), or \code{"custom"} (use \code{custom_bullet_hex}).}
 \item{custom_bullet_hex}{Unicode code point (hex, e.g. \code{"29BF"}, \code{"25CF"})
 used only when \code{bullet_type = "custom"}. Default \code{"29BF"}.}
 
-\item{enable_gridline}{Logical; draw the faint major gridlines. Default \code{TRUE}.}
+\item{enable_gridline}{Logical; draw the faint major gridlines. Default
+\code{TRUE}.}
 
 \item{single_layered}{Logical; if \code{TRUE}, uses a single-level category axis
-based on \code{single_layer_col} instead of the two-level year/period axis. Default \code{FALSE}.}
+based on \code{single_layer_col} instead of the two-level year/period axis.
+Default \code{FALSE}.}
 
 \item{single_layer_col}{Character; name of the single axis column used when
 \code{single_layered = TRUE}. Default \code{"time"}.}
 
-\item{if_single_series_disable_legend}{Logical; if \code{TRUE} and there is exactly
-one series to plot, the chart legend is hidden. Default \code{TRUE}.}
+\item{if_single_series_disable_legend}{Logical; if \code{TRUE} and there is
+exactly one series to plot, the chart legend is hidden. Default \code{TRUE}.}
 
 \item{chart_type}{Character; the style of chart to render: \code{"line"} (default)
 or \code{"bar"} (clustered column chart).}
@@ -99,25 +105,33 @@ or \code{"bar"} (clustered column chart).}
 \code{"type1"} (default, colored text matching series without border) or
 \code{"type2"} (white rectangular box with colored border and black text).}
 
-\item{data_label_till}{Numeric/Integer; number of trailing observations
-(from the right) on which to display data labels. Can be any number or \code{Inf};
-automatically bounded between \code{0} and the length of the dataset. Default \code{1}.}
+\item{data_label_till}{Numeric/Integer; number of trailing observations (from
+the right) on which to display data labels. Can be any number or \code{Inf};
+automatically bounded between \code{0} and the length of the dataset. Default
+\code{1}.}
 
 \item{add_points}{Logical; if \code{TRUE}, adds circular hollow data point markers
 to line charts. Default \code{FALSE}.}
 
 \item{unit_for_summary}{Character; an optional unit string (e.g., \code{"\%"} or \code{" (Lakhs)"}) to display next to the average values. Default \code{""}.}
+
+\item{is_combo_chart}{Logical; when TRUE, combo_chart_types sets the chart
+style for each series.}
+
+\item{combo_chart_types}{A vector with one type per series (optionally
+named), or a two-column data frame mapping series names to types. Accepted
+values: Line, Clustered Column, Stacked Column, and 100\% Stacked Column.}
 }
 \value{
 (Invisibly) the normalised path to the written file.
 }
 \description{
 Writes an \code{.xlsx} containing a native (fully editable) Excel chart from a
-tidy data frame. Supports standard line or column (bar) charts.
-The chart has a two-level category axis (period inner tier, year outer tier)
-and works with any period labels: quarters (\code{Q1}..\code{Q4}), half-years (\code{H1},
-\code{H2}), months (\code{Jan}..\code{Dec}, \code{M1}..\code{M12}), etc. Alternatively, a single-layer
-axis can be generated.
+tidy data frame. Supports standard line or column (bar) charts. The chart has
+a two-level category axis (period inner tier, year outer tier) and works with
+any period labels: quarters (\code{Q1}..\code{Q4}), half-years (\code{H1}, \code{H2}), months
+(\code{Jan}..\code{Dec}, \code{M1}..\code{M12}), etc. Alternatively, a single-layer axis can be
+generated.
 }
 \details{
 Incomplete periods are flagged by a leading \code{*} in the period label (e.g.
@@ -132,8 +146,8 @@ axes, per-point dotted segments, chart user-shapes (the average box and
 footnote), or selective end-point data labels. The package is re-zipped with
 \code{\link[utils:zip]{utils::zip()}} using standard local headers.
 
-Requires the \pkg{openxlsx2} package and a system \code{zip} program on the
-\code{PATH} for \code{\link[utils:zip]{utils::zip()}} (bundled with Rtools on Windows). LibreOffice
+Requires the \pkg{openxlsx2} package and a system \code{zip} program on
+the \code{PATH} for \code{\link[utils:zip]{utils::zip()}} (bundled with Rtools on Windows). LibreOffice
 under-renders the dotted segments; Microsoft Excel renders them correctly.
 }
 \examples{

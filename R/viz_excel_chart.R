@@ -1,13 +1,12 @@
 
-
 #' Layered-axis time-series line or bar chart written as a native Excel chart
 #'
 #' Writes an `.xlsx` containing a native (fully editable) Excel chart from a
-#' tidy data frame. Supports standard line or column (bar) charts.
-#' The chart has a two-level category axis (period inner tier, year outer tier)
-#' and works with any period labels: quarters (`Q1`..`Q4`), half-years (`H1`,
-#' `H2`), months (`Jan`..`Dec`, `M1`..`M12`), etc. Alternatively, a single-layer
-#' axis can be generated.
+#' tidy data frame. Supports standard line or column (bar) charts. The chart has
+#' a two-level category axis (period inner tier, year outer tier) and works with
+#' any period labels: quarters (`Q1`..`Q4`), half-years (`H1`, `H2`), months
+#' (`Jan`..`Dec`, `M1`..`M12`), etc. Alternatively, a single-layer axis can be
+#' generated.
 #'
 #' Incomplete periods are flagged by a leading `*` in the period label (e.g.
 #' `"*Q1"`, `"*H2"`, `"*Apr"`); for line charts, their line segments are drawn
@@ -21,12 +20,13 @@
 #' footnote), or selective end-point data labels. The package is re-zipped with
 #' [utils::zip()] using standard local headers.
 #'
-#' @param d A data frame containing key axis columns (`year_col` and `period_col`
-#'   by default, or `single_layer_col` if `single_layered = TRUE`) and one numeric
-#'   column per series. Every column other than the key columns becomes a
-#'   series, in order, and its column name is used as the series name.
+#' @param d A data frame containing key axis columns (`year_col` and
+#'   `period_col` by default, or `single_layer_col` if `single_layered = TRUE`)
+#'   and one numeric column per series. Every column other than the key columns
+#'   becomes a series, in order, and its column name is used as the series name.
 #' @param file Output path for the `.xlsx` file.
-#' @param title,subtitle Chart title and (smaller, italic) subtitle. Pass `NULL` to disable either or both.
+#' @param title,subtitle Chart title and (smaller, italic) subtitle. Pass `NULL`
+#'   to disable either or both.
 #' @param sheet Worksheet name.
 #' @param year_col,period_col Names of the outer (year) and inner (period) axis
 #'   columns. Looked up by name; the function errors if they are absent.
@@ -36,45 +36,55 @@
 #'   and its average-box bullet.
 #' @param ymin,ymax Value-axis limits. If `NULL` they are inferred from the data
 #'   as rounded "nice" bounds.
-#' @param digits Number of decimals. Values are rounded to `digits`, and both the
-#'   data cells and the end-point labels are formatted to show exactly that many
-#'   decimals (so e.g. `18` displays as `18.0`). Default `1`.
-#' @param show_avg Logical; draw the rounded-rectangle average box. Default `TRUE`.
+#' @param digits Number of decimals. Values are rounded to `digits`, and both
+#'   the data cells and the end-point labels are formatted to show exactly that
+#'   many decimals (so e.g. `18` displays as `18.0`). Default `1`.
+#' @param show_avg Logical; draw the rounded-rectangle average box. Default
+#'   `TRUE`.
 #' @param avg_label Heading shown inside the average box.
 #' @param avg_window Number of trailing *complete* periods averaged per series
 #'   (8 quarters = 2 years; use 4 for half-yearly, 12 for monthly). Default `8`.
-#' @param add_footnote Logical; if `TRUE` *and* at least one period is incomplete
-#'   (`*`), a footnote is added to the chart. If there is no `*` in the data the
-#'   footnote is never shown. Default `TRUE`.
+#' @param add_footnote Logical; if `TRUE` *and* at least one period is
+#'   incomplete (`*`), a footnote is added to the chart. If there is no `*` in
+#'   the data the footnote is never shown. Default `TRUE`.
 #' @param footnote_msg Footnote text, used only when the footnote is shown.
 #' @param bullet_type Average-box bullet glyph: `"option1"` (default, Wingdings
 #'   diamond U+F076), `"option2"` (circled bullet U+29BF), `"option3"` (filled
 #'   circle U+2022), or `"custom"` (use `custom_bullet_hex`).
 #' @param custom_bullet_hex Unicode code point (hex, e.g. `"29BF"`, `"25CF"`)
 #'   used only when `bullet_type = "custom"`. Default `"29BF"`.
-#' @param enable_gridline Logical; draw the faint major gridlines. Default `TRUE`.
+#' @param enable_gridline Logical; draw the faint major gridlines. Default
+#'   `TRUE`.
 #' @param single_layered Logical; if `TRUE`, uses a single-level category axis
-#'   based on `single_layer_col` instead of the two-level year/period axis. Default `FALSE`.
+#'   based on `single_layer_col` instead of the two-level year/period axis.
+#'   Default `FALSE`.
 #' @param single_layer_col Character; name of the single axis column used when
 #'   `single_layered = TRUE`. Default `"time"`.
-#' @param if_single_series_disable_legend Logical; if `TRUE` and there is exactly
-#'   one series to plot, the chart legend is hidden. Default `TRUE`.
+#' @param if_single_series_disable_legend Logical; if `TRUE` and there is
+#'   exactly one series to plot, the chart legend is hidden. Default `TRUE`.
 #' @param chart_type Character; the style of chart to render: `"line"` (default)
 #'   or `"bar"` (clustered column chart).
+#' @param is_combo_chart Logical; when TRUE, combo_chart_types sets the chart
+#'   style for each series.
+#' @param combo_chart_types A vector with one type per series (optionally
+#'   named), or a two-column data frame mapping series names to types. Accepted
+#'   values: Line, Clustered Column, Stacked Column, and 100% Stacked Column.
 #' @param legend_type Character; styling style for end-point data labels:
 #'   `"type1"` (default, colored text matching series without border) or
 #'   `"type2"` (white rectangular box with colored border and black text).
-#' @param data_label_till Numeric/Integer; number of trailing observations
-#'   (from the right) on which to display data labels. Can be any number or `Inf`;
-#'   automatically bounded between `0` and the length of the dataset. Default `1`.
+#' @param data_label_till Numeric/Integer; number of trailing observations (from
+#'   the right) on which to display data labels. Can be any number or `Inf`;
+#'   automatically bounded between `0` and the length of the dataset. Default
+#'   `1`.
 #' @param add_points Logical; if `TRUE`, adds circular hollow data point markers
 #'   to line charts. Default `FALSE`.
-#' @param unit_for_summary Character; an optional unit string (e.g., `"%"` or `" (Lakhs)"`) to display next to the average values. Default `""`.
+#' @param unit_for_summary Character; an optional unit string (e.g., `"%"` or `"
+#'   (Lakhs)"`) to display next to the average values. Default `""`.
 #'
 #' @return (Invisibly) the normalised path to the written file.
 #'
-#' @details Requires the \pkg{openxlsx2} package and a system `zip` program on the
-#'   `PATH` for [utils::zip()] (bundled with Rtools on Windows). LibreOffice
+#' @details Requires the \pkg{openxlsx2} package and a system `zip` program on
+#'   the `PATH` for [utils::zip()] (bundled with Rtools on Windows). LibreOffice
 #'   under-renders the dotted segments; Microsoft Excel renders them correctly.
 #'
 #' @examples
@@ -119,7 +129,9 @@ viz_excel_chart_layered_axis <- function(
     legend_type       = c("type1", "type2"),
     data_label_till   = 1,
     add_points        = FALSE,
-    unit_for_summary  = "") {
+    unit_for_summary  = "",
+    is_combo_chart    = FALSE,
+    combo_chart_types = NULL) {
 
   ## ---- validate inputs ----------------------------------------------------
   if (!is.data.frame(d)) stop("`d` must be a data frame.")
@@ -145,7 +157,7 @@ viz_excel_chart_layered_axis <- function(
 
   if (isTRUE(single_layered)) {
     tm     <- as.character(d[[single_layer_col]])
-    if(any(c(year_col, period_col) %in% names(d))){
+    if (any(c(year_col, period_col) %in% names(d))) {
       del_cols <- setdiff(c(year_col, period_col), single_layer_col)
       d <- d[setdiff(names(d), del_cols)]
     }
@@ -153,13 +165,34 @@ viz_excel_chart_layered_axis <- function(
   } else {
     yr     <- as.character(d[[year_col]])
     tm     <- as.character(d[[period_col]])
-    if(any(c(single_layer_col) %in% names(d))){
+    if (any(c(single_layer_col) %in% names(d))) {
       del_cols <- setdiff(single_layer_col, c(year_col, period_col))
       d <- d[setdiff(names(d), del_cols)]
     }
     snames <- setdiff(names(d), c(year_col, period_col))
   }
 
+  combo_types <- NULL
+  if (isTRUE(is_combo_chart)) {
+    if (is.null(combo_chart_types)) stop("`combo_chart_types` is required when `is_combo_chart = TRUE`.")
+    if (is.data.frame(combo_chart_types)) {
+      if (ncol(combo_chart_types) < 2L) stop("`combo_chart_types` data frame needs series names in column 1 and chart types in column 2.")
+      map_names <- as.character(combo_chart_types[[1L]])
+      if (anyDuplicated(map_names) || !all(snames %in% map_names)) stop("`combo_chart_types` must uniquely map every plotted series by name.")
+      combo_types <- as.character(combo_chart_types[[2L]][match(snames, map_names)])
+    } else {
+      if (length(combo_chart_types) != length(snames)) stop("`combo_chart_types` must have one type per plotted series.")
+      combo_types <- as.character(combo_chart_types)
+      if (!is.null(names(combo_chart_types))) {
+        if (!all(snames %in% names(combo_chart_types))) stop("Named `combo_chart_types` must include every plotted series.")
+        combo_types <- combo_types[match(snames, names(combo_chart_types))]
+      }
+    }
+    type_key <- tolower(gsub("[[:space:]_-]+", " ", trimws(combo_types)))
+    type_map <- c("line"="line", "clustered column"="bar", "clustered bar"="bar", "bar"="bar", "column"="bar", "stacked column"="stacked bar", "stacked bar"="stacked bar", "100% stacked column"="100% stacked bar", "100% stacked bar"="100% stacked bar")
+    combo_types <- unname(type_map[type_key])
+    if (anyNA(combo_types)) stop("Use Line, Clustered Column, Stacked Column, or 100% Stacked Column for combo chart types.")
+  }
   ns <- length(snames)
   if (ns < 1L) stop("`d` has no series columns (need at least one beyond the key columns).")
   series <- lapply(snames, function(cn) {
@@ -224,19 +257,21 @@ viz_excel_chart_layered_axis <- function(
     }
   }
 
+  chart_dlbls <- '<c:dLbls><c:showLegendKey val="0"/><c:showVal val="0"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/></c:dLbls>'
+
   ct_cfg <- switch(chart_type,
                    line = list(
                      open     = '<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>',
-                     close    = '<c:smooth val="0"/><c:axId val="1903716975"/><c:axId val="1903717391"/></c:lineChart>',
+                     close    = paste0(chart_dlbls, '<c:smooth val="0"/><c:axId val="1903716975"/><c:axId val="1903717391"/></c:lineChart>'),
                      ser_sppr = '<a:ln w="28575" cap="rnd"><a:solidFill><a:srgbClr val="###HEX###"/></a:solidFill><a:round/></a:ln><a:effectLst/>',
                      ser_mk   = if (isTRUE(add_points)) '<c:marker><c:symbol val="circle"/><c:size val="5"/><c:spPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:ln w="19050"><a:solidFill><a:srgbClr val="###HEX###"/></a:solidFill></a:ln></c:spPr></c:marker>###DPTS###' else '<c:marker><c:symbol val="none"/></c:marker>###DPTS###',
                      ser_sm   = '<c:smooth val="0"/>'
                    ),
                    bar = list(
                      open     = '<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/><c:varyColors val="0"/>',
-                     close    = '<c:gapWidth val="150"/><c:axId val="1903716975"/><c:axId val="1903717391"/></c:barChart>',
+                     close    = paste0(chart_dlbls, '<c:gapWidth val="150"/><c:axId val="1903716975"/><c:axId val="1903717391"/></c:barChart>'),
                      ser_sppr = '<a:solidFill><a:srgbClr val="###HEX###"/></a:solidFill><a:ln><a:noFill/></a:ln><a:effectLst/>',
-                     ser_mk   = '',
+                     ser_mk   = '<c:invertIfNegative val="0"/>',
                      ser_sm   = ''
                    )
   )
@@ -251,6 +286,31 @@ viz_excel_chart_layered_axis <- function(
                      txclr = '<a:srgbClr val="000000"/>'
                    )
   )
+
+  bar_cfg <- function(grouping) {
+    overlap_xml <- if (grouping %in% c("stacked", "percentStacked")) '<c:overlap val="100"/>' else ""
+    list(
+      open     = paste0('<c:barChart><c:barDir val="col"/><c:grouping val="', grouping, '"/><c:varyColors val="0"/>'),
+      close    = paste0(chart_dlbls, '<c:gapWidth val="150"/>', overlap_xml, '<c:axId val="1903716975"/><c:axId val="1903717391"/></c:barChart>'),
+      ser_sppr = '<a:solidFill><a:srgbClr val="###HEX###"/></a:solidFill><a:ln><a:noFill/></a:ln><a:effectLst/>',
+      ser_mk   = '<c:invertIfNegative val="0"/>',
+      ser_sm   = ''
+    )
+  }
+  cfg_for_combo <- function(type) {
+    if (type == "line") {
+      return(list(
+        open     = '<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>',
+        close    = paste0(chart_dlbls, '<c:smooth val="0"/><c:axId val="1903716975"/><c:axId val="1903717391"/></c:lineChart>'),
+        ser_sppr = '<a:ln w="28575" cap="rnd"><a:solidFill><a:srgbClr val="###HEX###"/></a:solidFill><a:round/></a:ln><a:effectLst/>',
+        ser_mk   = if (isTRUE(add_points)) '<c:marker><c:symbol val="circle"/><c:size val="5"/><c:spPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:ln w="19050"><a:solidFill><a:srgbClr val="###HEX###"/></a:solidFill></a:ln></c:spPr></c:marker>###DPTS###' else '<c:marker><c:symbol val="none"/></c:marker>###DPTS###',
+        ser_sm   = '<c:smooth val="0"/>'
+      ))
+    }
+    if (type == "stacked bar") return(bar_cfg("stacked"))
+    if (type == "100% stacked bar") return(bar_cfg("percentStacked"))
+    bar_cfg("clustered")
+  }
 
   ## ---- value-axis limits --------------------------------------------------
   if (is.null(ymin) || is.null(ymax)) {
@@ -336,7 +396,7 @@ viz_excel_chart_layered_axis <- function(
     "<c:ser><c:idx val=\"###SIDX###\"/><c:order val=\"###SIDX###\"/><c:tx><c:strRef><c:f>###NAMEREF###</c:f><c:strCache><c:ptCount val=\"1\"/><c:pt idx=\"0\"><c:v>###SNAME###</c:v></c:pt></c:strCache></c:strRef></c:tx><c:spPr>###SER_SPPR###</c:spPr>###SER_MK###<c:dLbls>###DLBLS_ITEMS###<c:spPr>###DLBL_SPPR###</c:spPr><c:txPr><a:bodyPr rot=\"0\" spcFirstLastPara=\"1\" vertOverflow=\"ellipsis\" vert=\"horz\" wrap=\"square\" lIns=\"38100\" tIns=\"19050\" rIns=\"38100\" bIns=\"19050\" anchor=\"ctr\" anchorCtr=\"1\"><a:spAutoFit/></a:bodyPr><a:lstStyle/><a:p><a:pPr><a:defRPr sz=\"900\" b=\"0\" i=\"0\" u=\"none\" strike=\"noStrike\" kern=\"1200\" baseline=\"0\"><a:solidFill>###DLBL_TXCLR###</a:solidFill><a:latin typeface=\"Cambria\" panose=\"02040503050406030204\" pitchFamily=\"18\" charset=\"0\"/><a:ea typeface=\"Cambria\" panose=\"02040503050406030204\" pitchFamily=\"18\" charset=\"0\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:pPr><a:endParaRPr lang=\"en-US\"/></a:p></c:txPr><c:showLegendKey val=\"0\"/><c:showVal val=\"0\"/><c:showCatName val=\"0\"/><c:showSerName val=\"0\"/><c:showPercent val=\"0\"/><c:showBubbleSize val=\"0\"/><c:extLst><c:ext uri=\"{CE6537A1-D6FC-4f65-9D91-7224C49458BB}\" xmlns:c15=\"http://schemas.microsoft.com/office/drawing/2012/chart\"><c15:showLeaderLines val=\"1\"/><c15:leaderLines><c:spPr><a:ln w=\"9525\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><a:solidFill><a:schemeClr val=\"tx1\"><a:lumMod val=\"35000\"/><a:lumOff val=\"65000\"/></a:schemeClr></a:solidFill><a:round/></a:ln><a:effectLst/></c:spPr></c15:leaderLines></c:ext></c:extLst></c:dLbls>###CATXML###<c:val><c:numRef><c:f>###VALREF###</c:f>###NUMCACHE###</c:numRef></c:val>###SER_SM###</c:ser>"
   )
   tail_tpl <- paste0(
-    "<c:dLbls><c:showLegendKey val=\"0\"/><c:showVal val=\"0\"/><c:showCatName val=\"0\"/><c:showSerName val=\"0\"/><c:showPercent val=\"0\"/><c:showBubbleSize val=\"0\"/></c:dLbls>###CHART_CLOSE###<c:catAx><c:axId val=\"1903716975\"/><c:scaling><c:orientation val=\"minMax\"/></c:scaling><c:delete val=\"0\"/><c:axPos val=\"b\"/>###CATGRID###<c:numFmt formatCode=\"General\" sourceLinked=\"1\"/><c:majorTickMark val=\"out\"/><c:minorTickMark val=\"out\"/><c:tickLblPos val=\"nextTo\"/><c:spPr><a:noFill/><a:ln w=\"9525\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><a:solidFill><a:sysClr val=\"window\" lastClr=\"FFFFFF\"><a:lumMod val=\"50000\"/></a:sysClr></a:solidFill><a:round/></a:ln><a:effectLst/></c:spPr>",
+    "###CHART_CLOSE###<c:catAx><c:axId val=\"1903716975\"/><c:scaling><c:orientation val=\"minMax\"/></c:scaling><c:delete val=\"0\"/><c:axPos val=\"b\"/>###CATGRID###<c:numFmt formatCode=\"General\" sourceLinked=\"1\"/><c:majorTickMark val=\"out\"/><c:minorTickMark val=\"out\"/><c:tickLblPos val=\"nextTo\"/><c:spPr><a:noFill/><a:ln w=\"9525\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><a:solidFill><a:sysClr val=\"window\" lastClr=\"FFFFFF\"><a:lumMod val=\"50000\"/></a:sysClr></a:solidFill><a:round/></a:ln><a:effectLst/></c:spPr>",
     "<c:txPr><a:bodyPr rot=\"-60000000\" spcFirstLastPara=\"1\" vertOverflow=\"ellipsis\" vert=\"horz\" wrap=\"square\" anchor=\"ctr\" anchorCtr=\"1\"/><a:lstStyle/><a:p><a:pPr><a:defRPr sz=\"900\" b=\"0\" i=\"0\" u=\"none\" strike=\"noStrike\" kern=\"1200\" baseline=\"0\"><a:solidFill><a:schemeClr val=\"tx1\"><a:lumMod val=\"65000\"/><a:lumOff val=\"35000\"/></a:schemeClr></a:solidFill><a:effectLst><a:glow rad=\"127000\"><a:schemeClr val=\"bg1\"><a:alpha val=\"50000\"/></a:schemeClr></a:glow></a:effectLst><a:latin typeface=\"Cambria\" panose=\"02040503050406030204\" pitchFamily=\"18\" charset=\"0\"/><a:ea typeface=\"Cambria\" panose=\"02040503050406030204\" pitchFamily=\"18\" charset=\"0\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:pPr><a:endParaRPr lang=\"en-US\"/></a:p></c:txPr>",
     "<c:crossAx val=\"1903717391\"/><c:crosses val=\"autoZero\"/><c:auto val=\"1\"/><c:lblAlgn val=\"ctr\"/><c:lblOffset val=\"100\"/><c:noMultiLvlLbl val=\"0\"/></c:catAx><c:valAx><c:axId val=\"1903717391\"/><c:scaling><c:orientation val=\"minMax\"/><c:max val=\"###YMAX###\"/><c:min val=\"###YMIN###\"/></c:scaling><c:delete val=\"0\"/><c:axPos val=\"l\"/>###VALGRID###<c:numFmt formatCode=\"0\" sourceLinked=\"0\"/><c:majorTickMark val=\"out\"/><c:minorTickMark val=\"none\"/><c:tickLblPos val=\"nextTo\"/><c:spPr><a:noFill/><a:ln><a:solidFill><a:sysClr val=\"window\" lastClr=\"FFFFFF\"><a:lumMod val=\"50000\"/></a:sysClr></a:solidFill></a:ln><a:effectLst/></c:spPr>",
     "<c:txPr><a:bodyPr rot=\"-60000000\" spcFirstLastPara=\"1\" vertOverflow=\"ellipsis\" vert=\"horz\" wrap=\"square\" anchor=\"ctr\" anchorCtr=\"1\"/><a:lstStyle/><a:p><a:pPr><a:defRPr sz=\"900\" b=\"0\" i=\"0\" u=\"none\" strike=\"noStrike\" kern=\"1200\" baseline=\"0\"><a:solidFill><a:schemeClr val=\"tx1\"><a:lumMod val=\"65000\"/><a:lumOff val=\"35000\"/></a:schemeClr></a:solidFill><a:latin typeface=\"Cambria\" panose=\"02040503050406030204\" pitchFamily=\"18\" charset=\"0\"/><a:ea typeface=\"Cambria\" panose=\"02040503050406030204\" pitchFamily=\"18\" charset=\"0\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:pPr><a:endParaRPr lang=\"en-US\"/></a:p></c:txPr>",
@@ -362,7 +422,7 @@ viz_excel_chart_layered_axis <- function(
   grid_cat <- r"----(<c:majorGridlines><c:spPr><a:ln w="9525" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:sysClr val="window" lastClr="FFFFFF"><a:lumMod val="50000"/><a:alpha val="5000"/></a:sysClr></a:solidFill><a:round/></a:ln><a:effectLst/></c:spPr></c:majorGridlines>)----"
   grid_val <- r"----(<c:majorGridlines><c:spPr><a:ln w="9525" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:sysClr val="window" lastClr="FFFFFF"><a:lumMod val="50000"/><a:alpha val="5000"/></a:sysClr></a:solidFill><a:round/></a:ln><a:effectLst/></c:spPr></c:majorGridlines>)----"
   draw1_xml <- paste0(
-    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<xdr:wsDr xmlns:xdr=\"http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><xdr:twoCellAnchor><xdr:from><xdr:col>6</xdr:col><xdr:colOff>89335</xdr:colOff><xdr:row>2</xdr:row><xdr:rowOff>5915</xdr:rowOff></xdr:from><xdr:to><xdr:col>14</xdr:col><xdr:colOff>151454</xdr:colOff><xdr:row>23</xdr:row><xdr:rowOff>145599</xdr:rowOff></xdr:to><xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr><xdr:cNvPr id=\"4\" name=\"Chart 3\"><a:extLst><a:ext uri=\"{FF2B5EF4-FFF2-40B4-BE49-F238E27FC236}\"><a16:creationId xmlns:a16=\"http://schemas.microsoft.com/office/drawing/2014/main\" id=\"{502BAF1C-E407-2EB2-ABFD-42B82C6B9262}\"/></a:ext></a:extLst></xdr:cNvPr><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>",
+    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<xdr:wsDr xmlns:xdr=\"http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><xdr:twoCellAnchor><xdr:from><xdr:col>6</xdr:col><xdr:colOff>89335</xdr:colOff><xdr:row>2</xdr:row><xdr:rowOff>5915</xdr:rowOff></xdr:from><xdr:to><xdr:col>14</xdr:col><xdr:colOff>151454</xdr:colOff><xdr:row>23</xdr:row><xdr:rowOff>145599</xdr:rowOff></xdr:to><xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr><xdr:cNvPr id=\"1\" name=\"Chart 1\"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>",
     "<xdr:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/></xdr:xfrm><a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/chart\"><c:chart xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:id=\"rId1\"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>"
   )
   us_open  <- '<c:userShapes xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart">'
@@ -371,7 +431,7 @@ viz_excel_chart_layered_axis <- function(
   ## ---- series XML ---------------------------------------------------------
   dpt_one <- '<c:dPt><c:idx val="%d"/><c:bubble3D val="0"/><c:spPr><a:ln w="28575" cap="rnd"><a:solidFill><a:srgbClr val="%s"/></a:solidFill><a:prstDash val="sysDot"/><a:round/></a:ln><a:effectLst/></c:spPr></c:dPt>'
   col_off <- if (isTRUE(single_layered)) 1L else 2L
-  build_ser <- function(j) {
+  build_ser <- function(j, cfg = ct_cfg) {
     L <- col_letter(col_off + j); hexc <- cols[j]
     dpts <- if (has_inc) paste0(sprintf(dpt_one, inc, hexc), collapse = "") else ""
 
@@ -380,15 +440,15 @@ viz_excel_chart_layered_axis <- function(
     dlbl_one <- '<c:dLbl><c:idx val="%d"/><c:layout/><c:showLegendKey val="0"/><c:showVal val="1"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/></c:dLbl>'
     dlbls_items <- paste0(sprintf(dlbl_one, lbl_idxs), collapse = "")
 
-    ser_sppr_val   <- gsub("###HEX###", hexc, ct_cfg$ser_sppr, fixed = TRUE)
-    ser_mk_val     <- gsub("###DPTS###", dpts, ct_cfg$ser_mk, fixed = TRUE)
+    ser_sppr_val   <- gsub("###HEX###", hexc, cfg$ser_sppr, fixed = TRUE)
+    ser_mk_val     <- gsub("###DPTS###", dpts, cfg$ser_mk, fixed = TRUE)
     ser_mk_val     <- gsub("###HEX###", hexc, ser_mk_val, fixed = TRUE)
     dlbl_sppr_val  <- gsub("###HEX###", hexc, lt_cfg$sppr, fixed = TRUE)
     dlbl_txclr_val <- gsub("###HEX###", hexc, lt_cfg$txclr, fixed = TRUE)
 
     repl <- c("###SIDX###"=as.character(j-1L), "###NAMEREF###"=sprintf("%s!$%s$1",sheet,L),
               "###SNAME###"=xesc(snames[j]), "###HEX###"=hexc,
-              "###SER_SPPR###"=ser_sppr_val, "###SER_MK###"=ser_mk_val, "###SER_SM###"=ct_cfg$ser_sm,
+              "###SER_SPPR###"=ser_sppr_val, "###SER_MK###"=ser_mk_val, "###SER_SM###"=cfg$ser_sm,
               "###DLBLS_ITEMS###"=dlbls_items, "###DLBL_SPPR###"=dlbl_sppr_val, "###DLBL_TXCLR###"=dlbl_txclr_val,
               "###CATXML###"=cat_xml, "###VALREF###"=sprintf("%s!$%s$2:$%s$%d",sheet,L,L,n+1L),
               "###NUMCACHE###"=numcache(series[[j]]))
@@ -396,7 +456,18 @@ viz_excel_chart_layered_axis <- function(
     for (k in names(repl)) s <- gsub(k, repl[[k]], s, fixed = TRUE)
     s
   }
-  sers <- paste0(vapply(seq_len(ns), build_ser, character(1L)), collapse = "")
+  if (isTRUE(is_combo_chart)) {
+    group_types <- c("bar", "stacked bar", "100% stacked bar", "line")
+    active_types <- group_types[group_types %in% combo_types]
+    chart_parts <- lapply(active_types, function(type) {
+      idx <- which(combo_types == type); cfg <- cfg_for_combo(type)
+      paste0(cfg$open, paste0(vapply(idx, function(j) build_ser(j, cfg), character(1L)), collapse = ""), cfg$close)
+    })
+    sers <- paste0(chart_parts, collapse = ""); chart_open <- ""; chart_close <- ""
+  } else {
+    sers <- paste0(vapply(seq_len(ns), build_ser, character(1L)), collapse = "")
+    chart_open <- ct_cfg$open; chart_close <- ct_cfg$close
+  }
 
   ## ---- assemble chart XML (with gridline toggle) --------------------------
   legend_xml <- if (isTRUE(if_single_series_disable_legend) && ns == 1L) {
@@ -405,12 +476,12 @@ viz_excel_chart_layered_axis <- function(
     "<c:legend><c:legendPos val=\"b\"/><c:overlay val=\"0\"/><c:spPr><a:noFill/><a:ln><a:noFill/></a:ln><a:effectLst/></c:spPr><c:txPr><a:bodyPr rot=\"0\" spcFirstLastPara=\"1\" vertOverflow=\"ellipsis\" vert=\"horz\" wrap=\"square\" anchor=\"ctr\" anchorCtr=\"1\"/><a:lstStyle/><a:p><a:pPr><a:defRPr sz=\"900\" b=\"0\" i=\"0\" u=\"none\" strike=\"noStrike\" kern=\"1200\" baseline=\"0\"><a:solidFill><a:schemeClr val=\"tx1\"><a:lumMod val=\"65000\"/><a:lumOff val=\"35000\"/></a:schemeClr></a:solidFill><a:latin typeface=\"Cambria\" panose=\"02040503050406030204\" pitchFamily=\"18\" charset=\"0\"/><a:ea typeface=\"Cambria\" panose=\"02040503050406030204\" pitchFamily=\"18\" charset=\"0\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:pPr><a:endParaRPr lang=\"en-US\"/></a:p></c:txPr></c:legend>"
   }
   tail_xml <- gsub("###LEGEND###", legend_xml, tail_tpl, fixed = TRUE)
-  tail_xml <- gsub("###CHART_CLOSE###", ct_cfg$close, tail_xml, fixed = TRUE)
+  tail_xml <- gsub("###CHART_CLOSE###", chart_close, tail_xml, fixed = TRUE)
   tail_xml <- gsub("###YMIN###", nm(ymin), gsub("###YMAX###", nm(ymax), tail_xml, fixed = TRUE), fixed = TRUE)
   tail_xml <- gsub("###CATGRID###", if (isTRUE(enable_gridline)) grid_cat else "", tail_xml, fixed = TRUE)
   tail_xml <- gsub("###VALGRID###", if (isTRUE(enable_gridline)) grid_val else "", tail_xml, fixed = TRUE)
 
-  chart_xml <- paste0(gsub("###CHART_OPEN###", ct_cfg$open, head_tpl, fixed = TRUE), sers, tail_xml)
+  chart_xml <- paste0(gsub("###CHART_OPEN###", chart_open, head_tpl, fixed = TRUE), sers, tail_xml)
 
   ## ---- user-shapes: average box and/or footnote ---------------------------
   need_foot <- isTRUE(add_footnote) && has_inc
@@ -537,4 +608,3 @@ viz_excel_chart_layered_axis <- function(
 
   invisible(file_abs)
 }
-
