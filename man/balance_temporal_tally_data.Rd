@@ -16,23 +16,22 @@ balance_temporal_tally_data(
 )
 }
 \arguments{
-\item{tm}{A high-frequency layout of temporally linked tally data. It
-must contain \code{time}, \code{meta.name}, \code{meta.disaggregation_group},
+\item{tm}{A high-frequency layout of temporally linked tally data. It must
+contain \code{time}, \code{meta.name}, \code{meta.disaggregation_group},
 \code{meta.low_freq_time}, high-frequency \code{value.level}, and low-frequency
-\code{value.level_from_low}. Both time columns must use supported IndiaTS
-period classes and each must have one frequency.}
+\code{value.level_from_low}. Both time columns must use supported IndiaTS period
+classes and each must have one frequency.}
 
 \item{balance_weight}{Numeric value between 0 and 1. A value of 1 selects the
-Denton solution with fixed low-frequency total; 0 selects the minimum-change
-solution; intermediate values linearly blend both solutions.}
+Denton solution with fixed low-frequency total; 0 selects the
+minimum-change solution; intermediate values linearly blend both solutions.}
 
 \item{total_group, comp_group}{Disaggregation groups identifying the total and
 its components.}
 
 \item{w_total}{Positive finite scalar Denton weight for the total series
-(default 100).
-It weights squared changes in the total's high-frequency adjustment ratios;
-larger values favor a smoother ratio path for the total.}
+(default 100). It weights squared changes in the total's high-frequency
+adjustment ratios; larger values favor a smoother ratio path for the total.}
 
 \item{w_comp}{Positive finite scalar or numeric vector of component weights
 (default 1). An unnamed scalar applies to every component. An unnamed
@@ -47,7 +46,8 @@ ratio path; \code{"keep"} leaves incomplete low-frequency periods unchanged;
 \code{"drop"} removes eligible incomplete low-frequency periods. Defaults to
 \code{"drop"}.}
 
-\item{keep_raw}{If \code{TRUE}, add raw high-frequency and low-frequency values to the result.}
+\item{keep_raw}{If \code{TRUE}, add raw high-frequency and low-frequency values to
+the result.}
 }
 \value{
 A data frame with balanced values in \code{value.level} and
@@ -55,18 +55,16 @@ A data frame with balanced values in \code{value.level} and
 before/after accounting diagnostics.
 }
 \description{
-Balance high-frequency values against low-frequency values and enforce the
-cross-sectional identity between one total series and its component series.
-The low-frequency
-total remains fixed when \code{balance_weight = 1}, which is the default. Lower
-weights blend in a minimum-change solution that permits low-frequency values
-to move.
+Balance high-frequency values against low-frequency values and
+enforce the cross-sectional identity between one total series and its
+component series. The low-frequency total remains fixed when \code{balance_weight = 1}, which is the default. Lower weights blend in a minimum-change solution
+that permits low-frequency values to move.
 }
 \details{
-The Denton endpoint minimises the weighted sum of squared changes
-in each series' ratio of balanced to original high-frequency values.
-\code{w_total} applies to the total series. \code{w_comp} applies to component
-series; a scalar is shared across components, an unnamed vector follows
-sorted \code{meta.name}, and a named vector overrides only the named components.
+The Denton endpoint minimises the weighted sum of squared changes in
+each series' ratio of balanced to original high-frequency values. \code{w_total}
+applies to the total series. \code{w_comp} applies to component series; a scalar
+is shared across components, an unnamed vector follows sorted \code{meta.name},
+and a named vector overrides only the named components.
 }
 \keyword{internal}

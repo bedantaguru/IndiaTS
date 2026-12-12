@@ -266,6 +266,9 @@ tdf_long_hierarchy_map_task <- function(
     }
   }
 
+  # Early exit nothing to validate
+  if(NROW(dat)==0) return(dat)
+
   if(!("indicator" %in% colnames(hmap))){
     stop("Hierarchy map must have an 'indicator' column representing the indicator level. Please check the hierarchy_map.", call. = FALSE)
   }
@@ -315,6 +318,9 @@ tdf_long_hierarchy_map_task <- function(
 }
 
 tdf_long_time_task <- function(dat){
+
+  if(NROW(dat)==0) return(dat)
+
   dat$time <- as_fiscal_period(dat$time)
 
   if(!is_continuous(dat$time)){

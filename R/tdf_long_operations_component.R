@@ -5,6 +5,9 @@ aggregate_component <- function(tdl, n_iter = Inf, silent = FALSE){
 
   tdf_long_check_structure(tdl)
 
+  # Early exit for blank tdl
+  if(NROW(tdl$data)==0) return(tdl)
+
   tdl_now <- tdl
 
   i <- 1
@@ -493,7 +496,7 @@ tdf_long_op_for_a_parent_in_fixed_dg <- function(nd_v, hmap, nd_orig_cols, agg_f
 component_discrepancy <- function(tdl, discrepancy_tag = "discrepancy"){
 
   hm <- hmap(tdl)
-  non_indicators <- colnames(hm) |> setdiff("indicator")
+  non_indicators <- intersect(colnames(hm), tdl$meta.disaggregation_group) |> setdiff("indicator")
 
   indi_actual <- tdl |> dplyr::filter(meta.disaggregation_group == "indicator")
 

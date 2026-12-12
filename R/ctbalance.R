@@ -7,45 +7,43 @@
 
 #' Balance a temporally linked tally data frame
 #'
-#' @description
-#' Balance high-frequency values against low-frequency values and enforce the
-#' cross-sectional identity between one total series and its component series.
-#' The low-frequency
-#' total remains fixed when `balance_weight = 1`, which is the default. Lower
-#' weights blend in a minimum-change solution that permits low-frequency values
-#' to move.
+#' @description Balance high-frequency values against low-frequency values and
+#' enforce the cross-sectional identity between one total series and its
+#' component series. The low-frequency total remains fixed when `balance_weight
+#' = 1`, which is the default. Lower weights blend in a minimum-change solution
+#' that permits low-frequency values to move.
 #'
-#' @param tm A high-frequency layout of temporally linked tally data. It
-#'   must contain `time`, `meta.name`, `meta.disaggregation_group`,
+#' @param tm A high-frequency layout of temporally linked tally data. It must
+#'   contain `time`, `meta.name`, `meta.disaggregation_group`,
 #'   `meta.low_freq_time`, high-frequency `value.level`, and low-frequency
-#'   `value.level_from_low`. Both time columns must use supported IndiaTS
-#'   period classes and each must have one frequency.
+#'   `value.level_from_low`. Both time columns must use supported IndiaTS period
+#'   classes and each must have one frequency.
 #' @param balance_weight Numeric value between 0 and 1. A value of 1 selects the
-#'   Denton solution with fixed low-frequency total; 0 selects the minimum-change
-#'   solution; intermediate values linearly blend both solutions.
+#'   Denton solution with fixed low-frequency total; 0 selects the
+#'   minimum-change solution; intermediate values linearly blend both solutions.
 #' @param total_group,comp_group Disaggregation groups identifying the total and
 #'   its components.
 #' @param w_total Positive finite scalar Denton weight for the total series
-#'   (default 100).
-#'   It weights squared changes in the total's high-frequency adjustment ratios;
-#'   larger values favor a smoother ratio path for the total.
+#'   (default 100). It weights squared changes in the total's high-frequency
+#'   adjustment ratios; larger values favor a smoother ratio path for the total.
 #' @param w_comp Positive finite scalar or numeric vector of component weights
 #'   (default 1). An unnamed scalar applies to every component. An unnamed
 #'   vector must have one value per component, in sorted `meta.name` order. A
 #'   named vector maps component `meta.name` values to weights; omitted
 #'   components retain weight 1. Larger weights favor smoother high-frequency
 #'   adjustment ratios.
-#' @details The Denton endpoint minimises the weighted sum of squared changes
-#'   in each series' ratio of balanced to original high-frequency values.
-#'   `w_total` applies to the total series. `w_comp` applies to component
-#'   series; a scalar is shared across components, an unnamed vector follows
-#'   sorted `meta.name`, and a named vector overrides only the named components.
+#' @details The Denton endpoint minimises the weighted sum of squared changes in
+#'   each series' ratio of balanced to original high-frequency values. `w_total`
+#'   applies to the total series. `w_comp` applies to component series; a scalar
+#'   is shared across components, an unnamed vector follows sorted `meta.name`,
+#'   and a named vector overrides only the named components.
 #' @param partial_period Treatment for incomplete low-frequency periods:
 #'   `"extrapolate"` includes observed high-frequency periods and continues the
 #'   ratio path; `"keep"` leaves incomplete low-frequency periods unchanged;
 #'   `"drop"` removes eligible incomplete low-frequency periods. Defaults to
 #'   `"drop"`.
-#' @param keep_raw If `TRUE`, add raw high-frequency and low-frequency values to the result.
+#' @param keep_raw If `TRUE`, add raw high-frequency and low-frequency values to
+#'   the result.
 #'
 #' @return A data frame with balanced values in `value.level` and
 #'   `value.level_from_low`. The `balancing` attribute contains settings and
@@ -878,5 +876,82 @@ ctbalance_min_change_solution <- function(tm, total_group, comp_group,
     after = ctbalance_check(out, total_group, comp_group)
   )
   out
+}
+
+
+
+
+# ctbalance_check using temporal and cross sectional discrepancy
+#  * here tl is output of get_temporal_tally_data using to_lower_frequency = false (to higher frequency)
+ctbalance_check_self_method <- function(tl){
+
+  # Input Validation
+
+  hf_tally_cols <- c(
+    "time", "value.level", "meta.release_tag", "meta.price_basis",
+    "meta.name", "meta.disaggregation_group", "meta.low_freq_time",
+    "value.level_from_low"
+  )
+
+  is_hf_tally <- is.data.frame(tl) && all(hf_tally_cols %in% names(tl)) &&
+    (length(unique(tl[["time"]]))>length(unique(tl[["meta.low_freq_time"]])))
+
+  if (!is_hf_tally) {
+    stop(
+      "Invalid input!",
+      call. = FALSE
+    )
+  }
+
+  # Check
+  temporal_delta <- compute_temporal_discrepancy(tl, check_it = TRUE)
+
+  for_a_freq_dat <- function(tld) {
+    cross_delta <- tld |> aggregate(type = "discrepancy")
+
+    cross_delta_only <- cross_delta |>
+      attach_parent(parent_disaggregation_layer = "indicator") |>
+      compute_metric(share_pct = TRUE) |>
+      dplyr::filter(meta.name=="discrepancy") |>
+      dplyr::group_by(time, meta.release_tag, meta.price_basis, meta.name, meta.disaggregation_group) |>
+      dplyr::summarise(value.level_disc = value.level[1], value.level_disc_share_pct = value.share_pct[1], .groups = "drop")
+
+    m0 <- cross_delta_only$value.level_disc_share_pct |> abs()
+
+    list(
+      score_1 = mean(m0),
+      score_2 = mean(m0>1),
+      data = cross_delta_only
+    )
+  }
+
+  tl_hf <- tl |> dplyr::select(time, value.level, meta.release_tag, meta.price_basis, meta.name, meta.disaggregation_group) |>
+    dplyr::distinct()
+
+  tl_lf <- tl |> dplyr::select(time = meta.low_freq_time, value.level_from_low, meta.release_tag, meta.price_basis, meta.name, meta.disaggregation_group) |>
+    dplyr::group_by(time, meta.release_tag, meta.price_basis, meta.name, meta.disaggregation_group) |>
+    dplyr::summarise(value.level = value.level_from_low[1], .groups = "drop")
+
+  d_hf <- for_a_freq_dat(tl_hf)
+  d_lf <- for_a_freq_dat(tl_lf)
+
+  report <- list()
+
+  report$temporal_diagnostics <- temporal_delta[c("score_1", "score_2", "is_temporally_balanced")]
+
+  # or sectoral
+  report$cross_sectional_diagnostics <- list(
+    hf = d_hf[c("score_1", "score_2")],
+    lf = d_lf[c("score_1", "score_2")],
+    overall = (d_hf$score_1+d_hf$score_2+d_lf$score_1+d_lf$score_1)/4
+  )
+
+  report$overall_score <- (report$temporal_diagnostics$score_1+report$temporal_diagnostics$score_2 + report$cross_sectional_diagnostics$overall)/3
+
+  report$overall_score <- round(report$overall_score, 3)
+
+  report$is_balanced <- report$overall_score==0
+
+  report
 }
 

@@ -332,14 +332,82 @@ compute_temporal_discrepancy <- function(
     linked_tdf_long,
     check_it = FALSE){
 
+  if (!inherits(linked_tdf_long, temporally_linked_tdf_long_class)) {
+    # Check if it is output of get_temporal_tally_data() (temporal_tally_data either in high-freq or low-freq)
+    hf_tally_cols <- c(
+      "time", "value.level", "meta.release_tag", "meta.price_basis",
+      "meta.name", "meta.disaggregation_group", "meta.low_freq_time",
+      "value.level_from_low"
+    )
 
-  l_chk <- get_temporal_tally_data(linked_tdf_long, to_lower_frequency = TRUE)
+    lf_tally_cols <- c(
+      "time", "value.level", "meta.release_tag", "meta.release_order",
+      "meta.price_basis", "meta.name", "meta.disaggregation_group",
+      "value.level_from_high"
+    )
+
+    is_hf_tally <- is.data.frame(linked_tdf_long) && all(hf_tally_cols %in% names(linked_tdf_long)) && (length(unique(linked_tdf_long[["time"]]))>length(unique(linked_tdf_long[["meta.low_freq_time"]])))
+    is_lf_tally <- is.data.frame(linked_tdf_long) && all(lf_tally_cols %in% names(linked_tdf_long))
+
+    if (!is_hf_tally && !is_lf_tally) {
+      stop(
+        "`linked_tdf_long` must be of class <", temporally_linked_tdf_long_class,
+        "> or a valid output of `get_temporal_tally_data()`.",
+        call. = FALSE
+      )
+    }
+
+    if(is_lf_tally) l_chk <- linked_tdf_long
+
+    if(is_hf_tally) {
+      h_to_l <- linked_tdf_long |>
+        dplyr::select(time, meta.release_tag, meta.price_basis, meta.name, meta.disaggregation_group, value.level) |>
+        dplyr::distinct()
+      if(NROW(h_to_l)!=NROW(linked_tdf_long)){
+        stop(
+          "Duplicate high-frequency records found in `linked_tdf_long` (Note:Used as tdf) for the same ",
+          "primary key (`time`, `meta.release_tag`, `meta.price_basis`, `meta.name`, `meta.disaggregation_group`).",
+          call. = FALSE
+        )
+      }
+
+      h_to_l <- h_to_l |> aggregate(
+        type = "temporal",
+        to_freq = frequency(linked_tdf_long$meta.low_freq_time, singular = TRUE))
+
+      # This is not required :
+      # h_to_l <- h_to_l |>
+      #   dplyr::rename(value.level_from_high = value.level)
+
+      h_to_l_from_l <- linked_tdf_long |>
+        dplyr::select(-time) |>
+        dplyr::mutate(time = meta.low_freq_time) |>
+        dplyr::group_by(time, meta.release_tag, meta.price_basis,
+                        meta.name, meta.disaggregation_group) |>
+        dplyr::summarise(value.level = value.level_from_low[1], .groups = "drop")
+
+
+      l_chk <- h_to_l_from_l |>
+        dplyr::inner_join(
+          h_to_l, by = c("time", "meta.release_tag",
+                         "meta.price_basis", "meta.name", "meta.disaggregation_group"),
+          suffix = c("","_from_high")
+        )
+
+
+    }
+
+  } else {
+
+    l_chk <- get_temporal_tally_data(linked_tdf_long, to_lower_frequency = TRUE)
+
+  }
 
 
   l_chk <- l_chk |>
     dplyr::mutate(
-      value.temporal_discrepancy = value.level - value.level_from_low,
-      value.temporal_discrepancy_pct = value.temporal_discrepancy/value.level_from_low*100)
+      value.temporal_discrepancy = value.level_from_high - value.level,
+      value.temporal_discrepancy_pct = value.temporal_discrepancy/value.level*100)
 
   if(!check_it) return(l_chk)
 
@@ -361,6 +429,41 @@ compute_temporal_discrepancy <- function(
 }
 
 
+#' Join Linked High- and Low-Frequency Series for Temporal Tallying
+#'
+#' @description
+#' Aligns and joins the \code{low_freq} and \code{high_freq} components of a
+#' temporally linked \code{tdf_long} pair onto a single common frequency.
+#'
+#' @details
+#' The join behavior depends on \code{to_lower_frequency}:
+#' \itemize{
+#'   \item When \code{TRUE}, the \code{high_freq} series is temporally
+#'   aggregated to match the frequency of \code{low_freq} (dropping
+#'   \code{meta.release_order} and \code{meta.unit} if present), then inner
+#'   joined to \code{low_freq} by \code{time}, \code{meta.release_tag},
+#'   \code{meta.price_basis}, \code{meta.name}, and
+#'   \code{meta.disaggregation_group}. Conflicting columns from the aggregated
+#'   high-frequency series receive the \code{"_from_high"} suffix.
+#'   \item When \code{FALSE}, \code{high_freq} is inner joined directly to
+#'   \code{low_freq} by mapping \code{meta.low_freq_time} to \code{time} along
+#'   with the same metadata keys. Conflicting columns from the low-frequency
+#'   series receive the \code{"_from_low"} suffix.
+#' }
+#'
+#' @param linked_tdf_long A named list containing \code{"low_freq"} and
+#' \code{"high_freq"} \code{tdf_long} objects, typically returned by
+#' \code{temporal_link()}.
+#' @param to_lower_frequency Logical. If \code{TRUE} (default), aggregates the
+#' high-frequency series to the low-frequency level before joining. If
+#' \code{FALSE}, keeps the data at the high-frequency level and attaches the
+#' corresponding low-frequency values.
+#'
+#' @return A data frame containing the inner-joined observations at either the
+#' low-frequency level (with \code{"_from_high"} suffixed columns) or the
+#' high-frequency level (with \code{"_from_low"} suffixed columns).
+#'
+#' @export
 get_temporal_tally_data <- function(linked_tdf_long, to_lower_frequency = TRUE) {
 
   validate_linked_tdf_long(linked_tdf_long)
