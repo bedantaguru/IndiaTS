@@ -296,15 +296,7 @@ linked_tdf_long_tally <- function(linked_tdl) {
 #' @export
 compute_implied <- function(linked_tdf_long){
 
-  # Validation: Ensure the input is a list with the exact required structure
-  if (!is.list(linked_tdf_long) || !all(c("low_freq", "high_freq") %in% names(linked_tdf_long))) {
-    stop("`linked_tdf_long` must be a named list containing exactly 'low_freq' and 'high_freq' elements. Expected output from `temporal_link()`.", call. = FALSE)
-  }
-
-  # Validation: Ensure both nodes are specifically of the public <tdf_long> class
-  if (!inherits(linked_tdf_long$low_freq, "tdf_long") || !inherits(linked_tdf_long$high_freq, "tdf_long")) {
-    stop("Both the 'low_freq' and 'high_freq' elements of the list must be of class <tdf_long>.", call. = FALSE)
-  }
+  validate_linked_tdf_long(linked_tdf_long)
 
   # Convert public tdf_long objects to internal tdf_long_list format
   ltdl <- linked_tdf_long |> purrr::map(to_tdf_long_list)
@@ -317,3 +309,106 @@ compute_implied <- function(linked_tdf_long){
 
 }
 
+
+#' Compute Temporal Discrepancy Between Linked Frequencies
+#'
+#' @description
+#' Aggregates the high-frequency series to the low-frequency level and computes
+#' level and percentage discrepancies against the low-frequency benchmark.
+#'
+#' @param linked_tdf_long A named list with \code{"low_freq"} and \code{"high_freq"}
+#' \code{tdf_long} objects, typically returned by \code{temporal_link()}.
+#' @param check_it Logical. If \code{FALSE} (default), returns the joined
+#' discrepancy data frame. If \code{TRUE}, returns a list of balance diagnostics
+#' (\code{score_1}, \code{score_2}, \code{is_temporally_balanced}) along with
+#' \code{check_data}.
+#'
+#' @return A data frame containing \code{value.temporal_discrepancy} and
+#' \code{value.temporal_discrepancy_pct} when \code{check_it = FALSE}, or a
+#' diagnostic summary list when \code{check_it = TRUE}.
+#'
+#' @export
+compute_temporal_discrepancy <- function(
+    linked_tdf_long,
+    check_it = FALSE){
+
+
+  l_chk <- get_temporal_tally_data(linked_tdf_long, to_lower_frequency = TRUE)
+
+
+  l_chk <- l_chk |>
+    dplyr::mutate(
+      value.temporal_discrepancy = value.level - value.level_from_low,
+      value.temporal_discrepancy_pct = value.temporal_discrepancy/value.level_from_low*100)
+
+  if(!check_it) return(l_chk)
+
+  # Else return cout as computed below
+
+  abs_scr <- abs(l_chk$value.temporal_discrepancy_pct)
+
+  cout <- list(
+    score_1 = abs_scr |> mean(),
+    score_2 = mean(abs_scr > 1)
+  )
+
+  cout$is_temporally_balanced <- cout$score_1 < 1 && cout$score_2 < 0.5 && max(abs_scr) < 2
+
+  cout$check_data <- l_chk
+
+  return(cout)
+
+}
+
+
+get_temporal_tally_data <- function(linked_tdf_long, to_lower_frequency = TRUE) {
+
+  validate_linked_tdf_long(linked_tdf_long)
+
+  if(to_lower_frequency){
+
+    lf <- frequency(linked_tdf_long$low_freq)
+    h_to_l <- linked_tdf_long$high_freq |>
+      aggregate(type = "temporal", to_freq = lf)
+
+
+    # drop these if present
+    h_to_l[["meta.release_order"]] <- NULL
+    h_to_l[["meta.unit"]] <- NULL
+
+    dtally <- linked_tdf_long$low_freq |>
+      dplyr::inner_join(
+        h_to_l,
+        by = c("time", "meta.release_tag", "meta.price_basis", "meta.name",
+               "meta.disaggregation_group"),
+        suffix = c("","_from_high"))
+
+    return(dtally)
+
+  } else {
+    dtally <- linked_tdf_long$high_freq |>
+      dplyr::inner_join(
+        linked_tdf_long$low_freq,
+        by = c("meta.low_freq_time" = "time", "meta.release_tag", "meta.price_basis", "meta.name",
+               "meta.disaggregation_group"),
+        suffix = c("","_from_low"))
+
+    return(dtally)
+  }
+
+
+
+}
+
+validate_linked_tdf_long <- function(linked_tdf_long){
+  # Validation: Ensure the input is a list with the exact required structure
+  if (!is.list(linked_tdf_long) || !all(c("low_freq", "high_freq") %in% names(linked_tdf_long))) {
+    stop("`linked_tdf_long` must be a named list containing exactly 'low_freq' and 'high_freq' elements. Expected output from `temporal_link()`.", call. = FALSE)
+  }
+
+  # Validation: Ensure both nodes are specifically of the public <tdf_long> class
+  if (!inherits(linked_tdf_long$low_freq, "tdf_long") || !inherits(linked_tdf_long$high_freq, "tdf_long")) {
+    stop("Both the 'low_freq' and 'high_freq' elements of the list must be of class <tdf_long>.", call. = FALSE)
+  }
+
+}

@@ -73,6 +73,12 @@ frequency.tdf_long_list <- function(tdl){
 }
 
 #' @export
+frequency.tdf_long <- function(tdl){
+  tdl %>% pull(time) %>% frequency.fiscal_period(singular = TRUE)
+}
+
+
+#' @export
 print.tdf_long <- function(x, ...) {
   cat("A Time-Data-Frame (tdf) - object in Long form, with:\n\n")
 
