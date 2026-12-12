@@ -293,7 +293,7 @@ linked_tdf_long_tally <- function(linked_tdl) {
 #' but with the newly calculated implied figures appended to the \code{high_freq}
 #' \code{tdf_long} data frame.
 #'
-#' @export
+#' @keywords internal
 compute_implied <- function(linked_tdf_long){
 
   validate_linked_tdf_long(linked_tdf_long)
@@ -327,7 +327,7 @@ compute_implied <- function(linked_tdf_long){
 #' \code{value.temporal_discrepancy_pct} when \code{check_it = FALSE}, or a
 #' diagnostic summary list when \code{check_it = TRUE}.
 #'
-#' @export
+#' @keywords internal
 compute_temporal_discrepancy <- function(
     linked_tdf_long,
     check_it = FALSE){
@@ -431,12 +431,11 @@ compute_temporal_discrepancy <- function(
 
 #' Join Linked High- and Low-Frequency Series for Temporal Tallying
 #'
-#' @description
-#' Aligns and joins the \code{low_freq} and \code{high_freq} components of a
-#' temporally linked \code{tdf_long} pair onto a single common frequency.
+#' @description Aligns and joins the \code{low_freq} and \code{high_freq}
+#' components of a temporally linked \code{tdf_long} pair onto a single common
+#' frequency.
 #'
-#' @details
-#' The join behavior depends on \code{to_lower_frequency}:
+#' @details The join behavior depends on \code{to_lower_frequency}:
 #' \itemize{
 #'   \item When \code{TRUE}, the \code{high_freq} series is temporally
 #'   aggregated to match the frequency of \code{low_freq} (dropping
@@ -452,19 +451,19 @@ compute_temporal_discrepancy <- function(
 #' }
 #'
 #' @param linked_tdf_long A named list containing \code{"low_freq"} and
-#' \code{"high_freq"} \code{tdf_long} objects, typically returned by
-#' \code{temporal_link()}.
-#' @param to_lower_frequency Logical. If \code{TRUE} (default), aggregates the
-#' high-frequency series to the low-frequency level before joining. If
-#' \code{FALSE}, keeps the data at the high-frequency level and attaches the
-#' corresponding low-frequency values.
+#'   \code{"high_freq"} \code{tdf_long} objects, typically returned by
+#'   \code{temporal_link()}.
+#' @param to_lower_frequency Logical. If \code{TRUE}, aggregates the
+#'   high-frequency series to the low-frequency level before joining. If
+#'   \code{FALSE} (default), keeps the data at the high-frequency level and
+#'   attaches the corresponding low-frequency values.
 #'
 #' @return A data frame containing the inner-joined observations at either the
-#' low-frequency level (with \code{"_from_high"} suffixed columns) or the
-#' high-frequency level (with \code{"_from_low"} suffixed columns).
+#'   low-frequency level (with \code{"_from_high"} suffixed columns) or the
+#'   high-frequency level (with \code{"_from_low"} suffixed columns).
 #'
-#' @export
-get_temporal_tally_data <- function(linked_tdf_long, to_lower_frequency = TRUE) {
+#' @keywords internal
+get_temporal_tally_data <- function(linked_tdf_long, to_lower_frequency = FALSE) {
 
   validate_linked_tdf_long(linked_tdf_long)
 
@@ -514,4 +513,184 @@ validate_linked_tdf_long <- function(linked_tdf_long){
     stop("Both the 'low_freq' and 'high_freq' elements of the list must be of class <tdf_long>.", call. = FALSE)
   }
 
+}
+
+
+#' Resolve Cross-Sectional and Temporal Discrepancies in Linked Series
+#'
+#' @description
+#' Reconciles both cross-sectional (component-to-total) and temporal
+#' (high-frequency-to-low-frequency) discrepancies in a temporally linked
+#' \code{tdf_long} pair.
+#'
+#' @details
+#' The function first aligns the linked series at the high-frequency level via
+#' \code{get_temporal_tally_data(linked_tdf_long, to_lower_frequency = FALSE)}
+#' and checks coherence using \code{ctbalance_check_self_method()}. If the data
+#' are already balanced, \code{linked_tdf_long} is returned unchanged.
+#'
+#' Otherwise, the function:
+#' \enumerate{
+#'   \item Verifies that \code{meta.disaggregation_group} contains exactly
+#'   \code{"indicator"} and one other non-\code{NA} component group.
+#'   \item Splits the high-frequency tally data by \code{meta.release_tag} and
+#'   \code{meta.price_basis}, and balances each subset with
+#'   \code{balance_temporal_tally_data()}.
+#'   \item Merges the balanced records with any remaining original rows via
+#'   \code{rows_append_distinct()} to preserve primary-key uniqueness.
+#'   \item Reconstructs and updates the \code{low_freq} and \code{high_freq}
+#'   elements of \code{linked_tdf_long}.
+#' }
+#'
+#' @param linked_tdf_long A named list containing \code{"low_freq"} and
+#'   \code{"high_freq"} \code{tdf_long} objects, typically returned by
+#'   \code{temporal_link()}.
+#'
+#' @return The input \code{linked_tdf_long} object, returned unchanged if
+#'   already balanced, or with its \code{low_freq} and \code{high_freq}
+#'   components updated with the reconciled values.
+#'
+#' @keywords internal
+resolve_cross_sectional_and_temporal_discrepancy <- function(linked_tdf_long) {
+
+  tl_hf <- get_temporal_tally_data(linked_tdf_long, to_lower_frequency = FALSE)
+  chk_disc <- ctbalance_check_self_method(tl_hf)
+  if(chk_disc$is_balanced) {
+    # Nothing to do it's already balanced
+    return(linked_tdf_long)
+  }
+
+  tl_hf <- tl_hf |> dplyr::mutate(meta.rel_tag_n_pb = paste0(meta.release_tag, "+", meta.price_basis))
+
+  tl_hf_l <- tl_hf |> split(tl_hf$meta.rel_tag_n_pb)
+
+  dgs <- tl_hf$meta.disaggregation_group |> unique()
+
+  non_indi <- dgs |> setdiff("indicator")
+
+  chk <- length(non_indi) == 1 && length(dgs) == 2
+
+
+  dgs <- tl_hf$meta.disaggregation_group |> unique()
+  non_indi <- setdiff(dgs, c("indicator", NA))
+
+  chk <- length(non_indi) == 1L && length(dgs) == 2L && "indicator" %in% dgs
+
+  if (!chk) {
+    stop(
+      "`meta.disaggregation_group` must contain exactly \"indicator\" and one other ",
+      "non-NA disaggregation group. Found: ",
+      paste(dgs, collapse = ", "),
+      call. = FALSE
+    )
+  }
+
+  tl_hf_l_ctb <- tl_hf_l |>
+    purrr::map(~balance_temporal_tally_data(
+      .x, total_group = "indicator", comp_group = non_indi))
+
+  tl_hf_l_ctb_d <- tl_hf_l_ctb |> dplyr::bind_rows()
+
+  tl_hf_l_bal <- rows_append_distinct(
+    dmain = tl_hf_l_ctb_d, dincre = tl_hf,
+    primary_key = c("time", "meta.release_tag",
+                    "meta.price_basis", "meta.name", "meta.disaggregation_group"))
+
+  lfd <- tl_hf_l_bal |>
+    dplyr::select(-time) |>
+    dplyr::rename(time = meta.low_freq_time) |>
+    dplyr::group_by(time, meta.release_tag, meta.price_basis, meta.name, meta.disaggregation_group) |>
+    dplyr::summarise(value.level = value.level_from_low[1], .groups= "drop")
+
+  hfd <- tl_hf_l_bal |>
+    dplyr::group_by(time, meta.release_tag, meta.price_basis, meta.name, meta.disaggregation_group) |>
+    dplyr::summarise(value.level = value.level[1], .groups= "drop")
+
+  # update this as linked_tdf_long form
+  linked_tdf_long$low_freq <- lfd
+  linked_tdf_long$high_freq <- hfd
+
+  return(linked_tdf_long)
+
+
+}
+
+
+# single dispatcher for most of the works
+
+#' Temporal Operations on Linked Time Series
+#'
+#' @description
+#' Single entry point for running temporal calculations, diagnostics, and
+#' cross-temporal reconciliation on a temporally linked \code{tdf_long} pair.
+#'
+#' @param linked_tdf_long A temporally linked \code{tdf_long} object, typically
+#'   returned by \code{temporal_link()}.
+#' @param implied_figures Logical. If \code{TRUE}, computes implied missing
+#'   high-frequency observations via \code{compute_implied()}.
+#' @param tally_data Logical. If \code{TRUE}, returns the aligned tally data
+#'   frame via \code{get_temporal_tally_data()}.
+#' @param tally_data_to_lower_frequency Logical. Passed to \code{to_lower_frequency}
+#'   when \code{tally_data = TRUE} (ignored otherwise).
+#' @param discrepancy Logical. If \code{TRUE}, computes temporal discrepancies
+#'   via \code{compute_temporal_discrepancy(check_it = FALSE)}.
+#' @param discrepancy_diagnostics Logical. If \code{TRUE}, computes temporal
+#'   balance diagnostics via \code{compute_temporal_discrepancy(check_it = TRUE)}.
+#' @param dual_discrepancy_diagnostics Logical. If \code{TRUE}, checks both
+#'   cross-sectional and temporal coherence via \code{ctbalance_check_self_method()}.
+#' @param resolve_dual_discrepancy Logical. If \code{TRUE}, reconciles
+#'   cross-sectional and temporal discrepancies via
+#'   \code{resolve_cross_sectional_and_temporal_discrepancy()}.
+#'
+#' @return Depends on the selected action: a temporally linked \code{tdf_long}
+#'   object, a tally/discrepancy data frame, or a diagnostics list.
+#'
+#' @export
+compute_temporal <- function(
+    linked_tdf_long,
+    implied_figures = FALSE,
+    tally_data = FALSE,
+    tally_data_to_lower_frequency = FALSE,
+    discrepancy = FALSE,
+    discrepancy_diagnostics = FALSE,
+    dual_discrepancy_diagnostics = FALSE,
+    resolve_dual_discrepancy = FALSE) {
+
+  validate_linked_tdf_long(linked_tdf_long)
+
+  actions <- c(
+    implied_figures = isTRUE(implied_figures),
+    tally_data = isTRUE(tally_data),
+    discrepancy = isTRUE(discrepancy),
+    discrepancy_diagnostics = isTRUE(discrepancy_diagnostics),
+    dual_discrepancy_diagnostics = isTRUE(dual_discrepancy_diagnostics),
+    resolve_dual_discrepancy = isTRUE(resolve_dual_discrepancy)
+  )
+
+  if (sum(actions) != 1L) {
+    stop(
+      "Exactly one action flag must be set to `TRUE` (found ", sum(actions), "): ",
+      paste(names(actions), collapse = ", "), ".",
+      call. = FALSE
+    )
+  }
+
+  selected <- names(actions)[actions]
+
+  switch(
+    selected,
+    implied_figures = compute_implied(linked_tdf_long),
+    tally_data = get_temporal_tally_data(
+      linked_tdf_long,
+      to_lower_frequency = isTRUE(tally_data_to_lower_frequency)
+    ),
+    discrepancy = compute_temporal_discrepancy(linked_tdf_long, check_it = FALSE),
+    discrepancy_diagnostics = compute_temporal_discrepancy(linked_tdf_long, check_it = TRUE),
+    dual_discrepancy_diagnostics = get_temporal_tally_data(
+      linked_tdf_long,
+      to_lower_frequency = FALSE
+    ) |>
+      ctbalance_check_self_method(),
+    resolve_dual_discrepancy = resolve_cross_sectional_and_temporal_discrepancy(linked_tdf_long)
+  )
 }

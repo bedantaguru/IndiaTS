@@ -583,11 +583,22 @@ ctbalance_check <- function(tm, total_group, comp_group) {
 #' Summarise level and growth-rate impacts of balancing
 #'
 #' @param bal Balanced data returned with `keep_raw = TRUE`.
+#' @param by_low_frequency If `TRUE`, return one impact summary per
+#'   `meta.name`, disaggregation group, and low-frequency period. If `FALSE`,
+#'   return one summary per series and disaggregation group across all periods.
 #' @return A tibble of maximum absolute level, high-frequency growth, and
-#'   low-frequency growth impacts.
+#'   low-frequency growth impacts, with `meta.low_freq_time` included when
+#'   `by_low_frequency = TRUE`.
 #' @keywords internal
-ctbalance_impact <- function(bal) {
+ctbalance_impact <- function(bal, by_low_frequency = FALSE) {
   if (!("value.level_raw" %in% names(bal))) stop("Run balance_temporal_tally_data(..., keep_raw = TRUE).")
+
+  # Select the columns that define one summary row.
+  summary_by <- c("meta.name", "meta.disaggregation_group")
+  if (by_low_frequency) {
+    summary_by <- c(summary_by, "meta.low_freq_time")
+  }
+
   # Compare growth between consecutive high-frequency observations.
   high_impact <- bal |>
     dplyr::mutate(.high_key = ctbalance_period_key(.data$time)) |>
@@ -600,9 +611,15 @@ ctbalance_impact <- function(bal) {
           .data$value.level_raw / dplyr::lag(.data$value.level_raw)
       )
     ) |>
+    dplyr::ungroup() |>
+    dplyr::group_by(dplyr::across(dplyr::all_of(summary_by))) |>
     dplyr::summarise(
       value.max_abs_level_change_pct = max(abs(.data$value.level_change_pct), na.rm = TRUE),
-      value.max_abs_high_growth_change_pp = max(abs(.data$value.high_growth_change_pp), na.rm = TRUE),
+      value.max_abs_high_growth_change_pp = if (all(is.na(.data$value.high_growth_change_pp))) {
+        NA_real_
+      } else {
+        max(abs(.data$value.high_growth_change_pp), na.rm = TRUE)
+      },
       .groups = "drop"
     )
 
@@ -621,15 +638,20 @@ ctbalance_impact <- function(bal) {
           .data$value.level_from_low_raw / dplyr::lag(.data$value.level_from_low_raw)
       )
     ) |>
+    dplyr::ungroup() |>
+    dplyr::group_by(dplyr::across(dplyr::all_of(summary_by))) |>
     dplyr::summarise(
-      value.max_abs_low_growth_change_pp =
-        max(abs(.data$value.low_growth_change_pp), na.rm = TRUE),
+      value.max_abs_low_growth_change_pp = if (all(is.na(.data$value.low_growth_change_pp))) {
+        NA_real_
+      } else {
+        max(abs(.data$value.low_growth_change_pp), na.rm = TRUE)
+      },
       .groups = "drop"
     )
 
   dplyr::left_join(
     high_impact, low_impact,
-    by = c("meta.name", "meta.disaggregation_group")
+    by = summary_by
   ) |>
     dplyr::arrange(dplyr::desc(.data$value.max_abs_level_change_pct))
 }

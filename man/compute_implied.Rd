@@ -32,3 +32,4 @@ If no such cases exist (i.e., high-frequency periods are fully complete or
 missing more than one observation per benchmark group), the dataset is
 returned unchanged.
 }
+\keyword{internal}

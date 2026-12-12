@@ -24,3 +24,4 @@ diagnostic summary list when \code{check_it = TRUE}.
 Aggregates the high-frequency series to the low-frequency level and computes
 level and percentage discrepancies against the low-frequency benchmark.
 }
+\keyword{internal}

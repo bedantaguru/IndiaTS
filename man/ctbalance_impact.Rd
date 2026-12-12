@@ -4,14 +4,19 @@
 \alias{ctbalance_impact}
 \title{Summarise level and growth-rate impacts of balancing}
 \usage{
-ctbalance_impact(bal)
+ctbalance_impact(bal, by_low_frequency = FALSE)
 }
 \arguments{
 \item{bal}{Balanced data returned with \code{keep_raw = TRUE}.}
+
+\item{by_low_frequency}{If \code{TRUE}, return one impact summary per
+\code{meta.name}, disaggregation group, and low-frequency period. If \code{FALSE},
+return one summary per series and disaggregation group across all periods.}
 }
 \value{
 A tibble of maximum absolute level, high-frequency growth, and
-low-frequency growth impacts.
+low-frequency growth impacts, with \code{meta.low_freq_time} included when
+\code{by_low_frequency = TRUE}.
 }
 \description{
 Summarise level and growth-rate impacts of balancing

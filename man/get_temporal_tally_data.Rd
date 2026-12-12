@@ -4,17 +4,17 @@
 \alias{get_temporal_tally_data}
 \title{Join Linked High- and Low-Frequency Series for Temporal Tallying}
 \usage{
-get_temporal_tally_data(linked_tdf_long, to_lower_frequency = TRUE)
+get_temporal_tally_data(linked_tdf_long, to_lower_frequency = FALSE)
 }
 \arguments{
 \item{linked_tdf_long}{A named list containing \code{"low_freq"} and
 \code{"high_freq"} \code{tdf_long} objects, typically returned by
 \code{temporal_link()}.}
 
-\item{to_lower_frequency}{Logical. If \code{TRUE} (default), aggregates the
+\item{to_lower_frequency}{Logical. If \code{TRUE}, aggregates the
 high-frequency series to the low-frequency level before joining. If
-\code{FALSE}, keeps the data at the high-frequency level and attaches the
-corresponding low-frequency values.}
+\code{FALSE} (default), keeps the data at the high-frequency level and
+attaches the corresponding low-frequency values.}
 }
 \value{
 A data frame containing the inner-joined observations at either the
@@ -22,8 +22,9 @@ low-frequency level (with \code{"_from_high"} suffixed columns) or the
 high-frequency level (with \code{"_from_low"} suffixed columns).
 }
 \description{
-Aligns and joins the \code{low_freq} and \code{high_freq} components of a
-temporally linked \code{tdf_long} pair onto a single common frequency.
+Aligns and joins the \code{low_freq} and \code{high_freq}
+components of a temporally linked \code{tdf_long} pair onto a single common
+frequency.
 }
 \details{
 The join behavior depends on \code{to_lower_frequency}:
@@ -41,3 +42,4 @@ with the same metadata keys. Conflicting columns from the low-frequency
 series receive the \code{"_from_low"} suffix.
 }
 }
+\keyword{internal}
