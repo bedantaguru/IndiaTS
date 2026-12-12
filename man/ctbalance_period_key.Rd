@@ -2,17 +2,19 @@
 % Please edit documentation in R/ctbalance.R
 \name{ctbalance_period_key}
 \alias{ctbalance_period_key}
-\title{Convert supported quarterly labels to sortable period keys}
+\title{Convert fiscal periods to sortable numeric keys}
 \usage{
 ctbalance_period_key(x)
 }
 \arguments{
-\item{x}{Quarterly date values or labels such as \code{"Q1:2011-12"}.}
+\item{x}{Fiscal-period values.}
 }
 \value{
-Numeric period keys in input order.
+Numeric representations of period end dates in input order.
 }
 \description{
-Convert supported quarterly labels to sortable period keys
+Use the package's fiscal-period \code{as.Date()} method to preserve
+its frequency-aware ordering. Keys are used for sorting and matching only;
+continuity is checked with \code{is_continuous()}.
 }
 \keyword{internal}

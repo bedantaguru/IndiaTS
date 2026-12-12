@@ -202,6 +202,7 @@ hmap <- function(
     prune_to_common_granular_disaggregation_group = FALSE, add_disaggregation_group_rank = FALSE,
     set_settings = list(), get_settings = NULL, missing_summary = FALSE,
     extract_from_tdf = FALSE, extract_from_tdf_and_convert_to_long = FALSE,
+    extract_from_tdf_only_if_missing = TRUE,
     transfer_names = FALSE,
     transfer_names_mapping = NULL,
     check_disaggregation_layer_completeness = FALSE,
@@ -213,7 +214,11 @@ hmap <- function(
   # Safety guard for wide-format tdf objects
   if (is_tdf(tdl)) {
 
-    supported <- c("tdl", "check_weight", "weight", "extract_from_tdf", "detect_disaggregation_group")
+    supported <- c("tdl", "check_weight", "weight",
+                   "extract_from_tdf", "extract_from_tdf_and_convert_to_long",
+                   "extract_from_tdf_only_if_missing",
+                   "detect_disaggregation_group",
+                   "delete")
 
     requested <- setdiff(
       names(as.list(match.call())[-1L]),
@@ -388,7 +393,8 @@ hmap <- function(
     return(
       hmap_extract_from_tdf_headline_split(
         tdl,
-        extract_and_convert_to_tdl = extract_from_tdf_and_convert_to_long)
+        extract_and_convert_to_tdl = extract_from_tdf_and_convert_to_long,
+        only_if_missing = extract_from_tdf_only_if_missing)
     )
   }
 
@@ -1238,7 +1244,20 @@ hmap_missing_summary <- function(tdl){
 }
 
 # from headline_split form of tdf retrieve the hmap or try to retrieve
-hmap_extract_from_tdf_headline_split <- function(td, extract_and_convert_to_tdl = FALSE){
+hmap_extract_from_tdf_headline_split <- function(
+    td,
+    extract_and_convert_to_tdl = FALSE, only_if_missing = TRUE){
+
+
+  hm <- attr(td, "hmap")
+
+  if(!is.null(hm) && only_if_missing){
+    if(extract_and_convert_to_tdl){
+      return(as_tdf_long(td, .hmap = hm))
+    } else {
+      return(hm)
+    }
+  }
 
   # It survives hmap also if present
   cns <- colnames(td) |> setdiff("time") |> unique()

@@ -6,27 +6,27 @@
 \usage{
 ctbalance_min_change_solution(
   tm,
-  total_group = "indicator",
-  comp_group = "early_industry",
-  partial_year = c("keep", "extrapolate", "drop"),
+  total_group,
+  comp_group,
+  partial_period,
   keep_raw = TRUE
 )
 }
 \arguments{
-\item{tm}{Internal linked tally data using \code{value.level_from_low} for annual values.}
+\item{tm}{High-frequency linked tally data.}
 
 \item{total_group, comp_group}{Group labels for the total and components.}
 
-\item{partial_year}{Incomplete-year treatment.}
+\item{partial_period}{Incomplete low-frequency period treatment.}
 
 \item{keep_raw}{Whether to copy original values to raw columns.}
 }
 \value{
-A balanced data frame with a \code{balancing} attribute.
+Balanced data with a \code{balancing} attribute.
 }
 \description{
-Minimise the unweighted sum of squared changes to quarterly
-cells and unique annual cells jointly, subject to temporal and
+Minimise the unweighted sum of squared changes to high-frequency
+cells and unique low-frequency cells jointly, subject to temporal and
 cross-sectional additivity constraints.
 }
 \keyword{internal}

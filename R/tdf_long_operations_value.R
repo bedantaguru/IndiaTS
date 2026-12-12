@@ -921,7 +921,11 @@ compute_metric.tdf <- function(
   )
 
   hmap_recon <- function(dat){
-    hmap(dat, extract_from_tdf = TRUE, extract_from_tdf_and_convert_to_long = TRUE)
+    hmap(
+      dat,
+      extract_from_tdf = TRUE,
+      extract_from_tdf_and_convert_to_long = TRUE,
+      extract_from_tdf_only_if_missing = TRUE)
   }
 
 

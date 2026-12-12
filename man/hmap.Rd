@@ -27,6 +27,7 @@ hmap(
   missing_summary = FALSE,
   extract_from_tdf = FALSE,
   extract_from_tdf_and_convert_to_long = FALSE,
+  extract_from_tdf_only_if_missing = TRUE,
   transfer_names = FALSE,
   transfer_names_mapping = NULL,
   check_disaggregation_layer_completeness = FALSE,

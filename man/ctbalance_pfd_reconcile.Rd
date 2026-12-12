@@ -2,27 +2,28 @@
 % Please edit documentation in R/ctbalance.R
 \name{ctbalance_pfd_reconcile}
 \alias{ctbalance_pfd_reconcile}
-\title{Solve the constrained Denton adjustment ratios}
+\title{Solve the constrained high-frequency Denton adjustment ratios}
 \usage{
-ctbalance_pfd_reconcile(P, year_id, years, bench, w)
+ctbalance_pfd_reconcile(P, low_period_id, low_periods, bench, w)
 }
 \arguments{
-\item{P}{Matrix of original quarterly levels, with series in rows.}
+\item{P}{Matrix of original high-frequency levels, with series in rows.}
 
-\item{year_id}{Fiscal-year label for each quarter; \code{NA} marks unbenchmarked quarters.}
+\item{low_period_id}{Low-frequency label for each high-frequency observation;
+\code{NA} marks unbenchmarked low-frequency periods.}
 
-\item{years}{Fiscal years with annual benchmarks.}
+\item{low_periods}{Low-frequency periods with benchmarks.}
 
-\item{bench}{Matrix of annual benchmark levels, one row per series.}
+\item{bench}{Matrix of low-frequency benchmark levels, one row per series.}
 
 \item{w}{Positive Denton weight for each series.}
 }
 \value{
-Adjusted quarterly levels in the shape of \code{P}.
+Adjusted high-frequency levels in the shape of \code{P}.
 }
 \description{
-Apply weighted first-difference Denton ratios subject to annual
-benchmark and quarterly cross-sectional additivity constraints. Pivoted QR
+Apply weighted first-difference Denton ratios subject to
+low-frequency benchmarks and high-frequency cross-sectional constraints. Pivoted QR
 removes redundant constraints before solving the system.
 }
 \keyword{internal}

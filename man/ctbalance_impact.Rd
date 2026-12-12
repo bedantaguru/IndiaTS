@@ -10,7 +10,8 @@ ctbalance_impact(bal)
 \item{bal}{Balanced data returned with \code{keep_raw = TRUE}.}
 }
 \value{
-A tibble of maximum absolute level, quarter-on-quarter, and year-on-year impacts.
+A tibble of maximum absolute level, high-frequency growth, and
+low-frequency growth impacts.
 }
 \description{
 Summarise level and growth-rate impacts of balancing

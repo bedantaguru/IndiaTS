@@ -2,34 +2,34 @@
 % Please edit documentation in R/ctbalance.R
 \name{ctbalance_denton_solution}
 \alias{ctbalance_denton_solution}
-\title{Solve the fixed-annual Denton endpoint for \code{balance_temporal_tally_data()}}
+\title{Solve the fixed-low-frequency Denton endpoint}
 \usage{
 ctbalance_denton_solution(
   tm,
-  total_group = "indicator",
-  comp_group = "early_industry",
-  w_total = 100,
-  w_comp = 1,
-  partial_year = c("extrapolate", "keep", "drop"),
+  total_group,
+  comp_group,
+  w_total,
+  w_comp,
+  partial_period,
   keep_raw = TRUE
 )
 }
 \arguments{
-\item{tm}{Internal data frame using \code{value.level_from_low} for annual values.}
+\item{tm}{High-frequency linked tally data.}
 
-\item{total_group, comp_group}{Total and component groups.}
+\item{total_group, comp_group}{Disaggregation groups for total and components.}
 
-\item{w_total, w_comp}{Denton path weights for the total and components.}
+\item{w_total, w_comp}{Positive Denton weights for the total and components.}
 
-\item{partial_year}{Incomplete-year handling passed from \code{balance_temporal_tally_data()}.}
+\item{partial_period}{Treatment for incomplete low-frequency periods.}
 
 \item{keep_raw}{Whether original values are copied to raw columns.}
 }
 \value{
-A balanced data frame with a \code{balancing} attribute.
+Balanced data with a \code{balancing} attribute.
 }
 \description{
-Prepare an eligible panel, prorate annual components to the
-fixed annual total, and solve all quarterly adjustment ratios together.
+Balance a complete high-frequency panel to its low-frequency
+benchmarks while enforcing cross-sectional additivity at each high period.
 }
 \keyword{internal}

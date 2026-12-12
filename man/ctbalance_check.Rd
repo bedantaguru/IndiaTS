@@ -2,12 +2,12 @@
 % Please edit documentation in R/ctbalance.R
 \name{ctbalance_check}
 \alias{ctbalance_check}
-\title{Summarise accounting discrepancies in a linked tally table}
+\title{Summarise cross-sectional and temporal discrepancies}
 \usage{
-ctbalance_check(tm, total_group = "indicator", comp_group = "early_industry")
+ctbalance_check(tm, total_group, comp_group)
 }
 \arguments{
-\item{tm}{Linked tally data with quarterly values and annual benchmarks.}
+\item{tm}{Linked tally data with high-frequency values and low-frequency benchmarks.}
 
 \item{total_group, comp_group}{Group labels for the total and components.}
 }
@@ -15,6 +15,6 @@ ctbalance_check(tm, total_group = "indicator", comp_group = "early_industry")
 A tibble of maximum absolute and percentage gaps by accounting check.
 }
 \description{
-Summarise accounting discrepancies in a linked tally table
+Summarise cross-sectional and temporal discrepancies
 }
 \keyword{internal}

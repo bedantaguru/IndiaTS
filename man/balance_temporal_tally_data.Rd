@@ -2,7 +2,7 @@
 % Please edit documentation in R/ctbalance.R
 \name{balance_temporal_tally_data}
 \alias{balance_temporal_tally_data}
-\title{Reconcile a temporally linked tally data frame}
+\title{Balance a temporally linked tally data frame}
 \usage{
 balance_temporal_tally_data(
   tm,
@@ -11,41 +11,62 @@ balance_temporal_tally_data(
   comp_group = "early_industry",
   w_total = 100,
   w_comp = 1,
-  partial_year = c("extrapolate", "keep", "drop"),
+  partial_period = c("drop", "extrapolate", "keep"),
   keep_raw = TRUE
 )
 }
 \arguments{
-\item{tm}{A quarterly-layout data frame of temporally linked tally data. It
+\item{tm}{A high-frequency layout of temporally linked tally data. It
 must contain \code{time}, \code{meta.name}, \code{meta.disaggregation_group},
-\code{meta.low_freq_time}, quarterly \code{value.level}, and annual
-\code{value.level_from_low}.}
+\code{meta.low_freq_time}, high-frequency \code{value.level}, and low-frequency
+\code{value.level_from_low}. Both time columns must use supported IndiaTS
+period classes and each must have one frequency.}
 
 \item{balance_weight}{Numeric value between 0 and 1. A value of 1 selects the
-Denton solution with fixed annual total; 0 selects the minimum-change
+Denton solution with fixed low-frequency total; 0 selects the minimum-change
 solution; intermediate values linearly blend both solutions.}
 
 \item{total_group, comp_group}{Disaggregation groups identifying the total and
 its components.}
 
-\item{w_total, w_comp}{Denton path weights. Larger values make quarterly ratio
-movements more costly for the corresponding total or component series.}
+\item{w_total}{Positive finite scalar Denton weight for the total series
+(default 100).
+It weights squared changes in the total's high-frequency adjustment ratios;
+larger values favor a smoother ratio path for the total.}
 
-\item{partial_year}{Treatment for incomplete fiscal years: \code{"extrapolate"}
-balances their cross-section and carries the ratio path; \code{"keep"} leaves
-incomplete-year rows unchanged; \code{"drop"} removes eligible incomplete-year rows.}
+\item{w_comp}{Positive finite scalar or numeric vector of component weights
+(default 1). An unnamed scalar applies to every component. An unnamed
+vector must have one value per component, in sorted \code{meta.name} order. A
+named vector maps component \code{meta.name} values to weights; omitted
+components retain weight 1. Larger weights favor smoother high-frequency
+adjustment ratios.}
 
-\item{keep_raw}{If \code{TRUE}, add raw quarterly and annual values to the result.}
+\item{partial_period}{Treatment for incomplete low-frequency periods:
+\code{"extrapolate"} includes observed high-frequency periods and continues the
+ratio path; \code{"keep"} leaves incomplete low-frequency periods unchanged;
+\code{"drop"} removes eligible incomplete low-frequency periods. Defaults to
+\code{"drop"}.}
+
+\item{keep_raw}{If \code{TRUE}, add raw high-frequency and low-frequency values to the result.}
 }
 \value{
-A data frame with balanced values in the same annual value column
-supplied in \code{tm}. The \code{balancing} attribute contains settings and
+A data frame with balanced values in \code{value.level} and
+\code{value.level_from_low}. The \code{balancing} attribute contains settings and
 before/after accounting diagnostics.
 }
 \description{
-Balance quarterly values against annual values and enforce the cross-sectional
-identity between one total series and its component series. Annual GVA remains
-fixed when \code{balance_weight = 1}, which is the default. Lower weights blend in a
-minimum-change solution that permits annual values, including annual GVA, to move.
+Balance high-frequency values against low-frequency values and enforce the
+cross-sectional identity between one total series and its component series.
+The low-frequency
+total remains fixed when \code{balance_weight = 1}, which is the default. Lower
+weights blend in a minimum-change solution that permits low-frequency values
+to move.
+}
+\details{
+The Denton endpoint minimises the weighted sum of squared changes
+in each series' ratio of balanced to original high-frequency values.
+\code{w_total} applies to the total series. \code{w_comp} applies to component
+series; a scalar is shared across components, an unnamed vector follows
+sorted \code{meta.name}, and a named vector overrides only the named components.
 }
 \keyword{internal}
