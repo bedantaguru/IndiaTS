@@ -1,132 +1,58 @@
+
 #' Create a Layered ECharts Time Series Visualization (Internal)
 #'
-#' Writes an interactive time-series line chart using `echarts4r` from a tidy dataframe.
-#' Supports standard single-layered axes (e.g., monthly or continuous dates) as well as
-#' two-layered category axes (e.g., quarterly or semi-annual periods grouped within financial years).
+#' Writes an interactive time-series line, bar, or combo chart using `echarts4r`
+#' from a tidy dataframe. Supports standard single-layered axes (e.g., monthly
+#' or continuous dates) as well as two-layered category axes (e.g., quarterly or
+#' semi-annual periods grouped within financial years).
 #'
 #' @param data A dataframe containing the time series data.
-#' @param single_layered Logical; if `TRUE`, uses a single-level category axis based on `single_layer_col`. If `FALSE` (default), uses a two-level year/period axis.
-#' @param single_layer_col Character string. Name of the column used when `single_layered = TRUE`. Defaults to `"time"`.
-#' @param year_col Character string. Name of the outer (year/macro-period) column used when `single_layered = FALSE`. Defaults to `"year"`.
-#' @param period_col Character string. Name of the inner (sub-period, e.g., Q1..Q4, Jan..Dec) column used when `single_layered = FALSE`. Defaults to `"period"`.
-#' @param legend_type_to_col_map A list mapping series types (`"type1"`, `"type2"`, `"no_legend"`) to column names. Defaults to an empty list, which automatically maps all numeric columns to `"type1"` (solid lines).
-#' @param annual_col_name Character string or `NULL`. Optional column name for annual reference lines (rendered as dotted markLines).
-#' @param halyearly_col_name Character string or `NULL`. Optional column name for half-yearly reference lines (rendered as dotted markLines).
-#' @param ylim Numeric vector of length 2 or `NULL`. Optional Y-axis limits (e.g., `c(4, 10)`).
-#' @param title_text Character string or `NULL`. Chart main title. Defaults to `NULL`.
-#' @param subtitle_text Character string or `NULL`. Chart subtitle. Defaults to `NULL`.
+#' @param single_layered Logical; if `TRUE`, uses a single-level category axis
+#'   based on `single_layer_col`. If `FALSE` (default), uses a two-level
+#'   year/period axis.
+#' @param single_layer_col Character string. Name of the column used when
+#'   `single_layered = TRUE`. Defaults to `"time"`.
+#' @param year_col Character string. Name of the outer (year/macro-period)
+#'   column used when `single_layered = FALSE`. Defaults to `"year"`.
+#' @param period_col Character string. Name of the inner (sub-period, e.g.,
+#'   Q1..Q4, Jan..Dec) column used when `single_layered = FALSE`. Defaults to
+#'   `"period"`.
+#' @param legend_type_to_col_map A list mapping series styles (`"type1"`,
+#'   `"type2"`, `"no_legend"`) to column names. Defaults to an empty list, which
+#'   automatically maps all plotted series to `"type1"`.
+#' @param annual_col_name Character string or `NULL`. Optional column name for
+#'   annual reference lines (rendered as dotted markLines).
+#' @param halyearly_col_name Character string or `NULL`. Optional column name
+#'   for half-yearly reference lines (rendered as dotted markLines).
+#' @param ylim Numeric vector of length 2 or `NULL`. Optional Y-axis limits
+#'   (e.g., `c(4, 10)`).
+#' @param title_text Character string or `NULL`. Chart main title. Defaults to
+#'   `NULL`.
+#' @param subtitle_text Character string or `NULL`. Chart subtitle. Defaults to
+#'   `NULL`.
 #' @param colors Character vector of hex colors for the series palette.
-#' @param add_zoom Logical. Whether to enable the top-right toolbox zoom and reset icons. Defaults to `FALSE`.
-#' @param add_vertical_scrollbar Logical. Whether to show the vertical Y-axis dataZoom scrollbar. Defaults to `FALSE`.
-#' @param add_horizontal_scrollbar Logical. Whether to show the horizontal X-axis dataZoom scrollbar. Defaults to `TRUE`.
-#' @param add_data_label Logical. Whether to show data labels on the line series. Defaults to `FALSE`.
+#' @param add_zoom Logical. Whether to enable the top-right toolbox zoom and
+#'   reset icons. Defaults to `FALSE`.
+#' @param add_vertical_scrollbar Logical. Whether to show the vertical Y-axis
+#'   dataZoom scrollbar. Defaults to `FALSE`.
+#' @param add_horizontal_scrollbar Logical. Whether to show the horizontal
+#'   X-axis dataZoom scrollbar. Defaults to `TRUE`.
+#' @param add_data_label Logical. Whether to show data labels on the series.
+#'   Defaults to `FALSE`.
+#' @param colors_auto_scale_up Logical. Whether to interpolate `colors` when
+#'   there are more series than colors. Defaults to `TRUE`.
+#' @param chart_type Character; the default chart style when
+#'   `is_combo_chart = FALSE`: `"line"` (default) or `"bar"` (clustered column).
+#' @param is_combo_chart Logical; when `TRUE`, `combo_chart_types` sets the
+#'   chart style for each series. Defaults to `FALSE`.
+#' @param combo_chart_types A vector with one type per series (optionally
+#'   named), or a two-column data frame mapping series names to types. Accepted
+#'   values: `"Line"`, `"Clustered Column"`, `"Stacked Column"`, and
+#'   `"100% Stacked Column"` (plus `"bar"`, `"column"`, `"stacked bar"`,
+#'   `"100% stacked bar"`).
 #'
 #' @return An `echarts4r` htmlwidget object.
 #' @keywords internal
-#' @examples
-#' \dontrun{
-#' # Example 1: Two-layered quarterly category axis
-#' df_quarterly <- tibble::tibble(
-#'   year = c(
-#'     rep("2023-24", 4), rep("2024-25", 4),
-#'     rep("2025-26", 4), rep("2026-27", 4)
-#'   ),
-#'   period = rep(c("Q1", "Q2", "Q3", "Q4"), 4),
-#'
-#'   `Public Estimates` = c(
-#'     9.7, 9.3, 9.5, 8.4,
-#'     6.5, 5.6, 6.4, 7.4,
-#'     7.8, 8.2, NA, NA,
-#'     NA, NA, NA, NA
-#'   ),
-#'   `Projections December 2025` = c(
-#'     rep(NA, 10),
-#'     7.2, 6.6, 6.8, 6.8, 7.0, 6.9
-#'   ),
-#'   `Projections October 2025` = c(
-#'     rep(NA, 10),
-#'     7.1, 6.8, 6.8, 6.8, 6.9, 6.9
-#'   ),
-#'   `Annual Figures` = c(
-#'     9.225, 9.225, 9.225, 9.225,
-#'     6.475, 6.475, 6.475, 6.475,
-#'     7.45,  7.45,  7.45,  7.45,
-#'     6.875, 6.875, 6.875, 6.875
-#'   ),
-#'   `Halfyearly Figures` = c(
-#'     9.5,  9.5,  8.95, 8.95,
-#'     6.05, 6.05, 6.9,  6.9,
-#'     8.0,  8.0,  6.9,  6.9,
-#'     6.8,  6.8,  6.95, 6.95
-#'   )
-#' )
-#'
-#' my_quarterly_chart <- viz_echarts_time_series(
-#'   data = df_quarterly,
-#'   single_layered = FALSE,
-#'   year_col = "year",
-#'   period_col = "period",
-#'   legend_type_to_col_map = list(
-#'     type1 = c("Public Estimates"),
-#'     type2 = c("Projections December 2025", "Projections October 2025"),
-#'     no_legend = NULL
-#'   ),
-#'   annual_col_name = "Annual Figures",
-#'   halyearly_col_name = "Halfyearly Figures",
-#'   ylim = c(4, 10),
-#'   title_text = "Projections of GDP: Quarterly Path",
-#'   subtitle_text = "(Y-o-Y growth in per cent)",
-#'   colors = c("#4472C4", "#00B050", "red"),
-#'   add_data_label = TRUE
-#' )
-#'
-#' my_quarterly_chart
-#'
-#' # Example 2: Single-layered monthly trajectory
-#' df_monthly <- tibble::tibble(
-#'   month = c("Jan 2025", "Feb 2025", "Mar 2025", "Apr 2025", "May 2025", "Jun 2025"),
-#'   `Actual Sales` = c(120, 135, 140, 155, 160, 175),
-#'   `Target Sales` = c(115, 130, 145, 150, 165, 180)
-#' )
-#'
-#' my_monthly_chart <- viz_echarts_time_series(
-#'   data = df_monthly,
-#'   single_layered = TRUE,
-#'   single_layer_col = "month",
-#'   legend_type_to_col_map = list(
-#'     type1 = c("Actual Sales"),
-#'     type2 = c("Target Sales")
-#'   ),
-#'   annual_col_name = NULL,
-#'   halyearly_col_name = NULL,
-#'   title_text = "Monthly Sales Trajectory vs Target",
-#'   subtitle_text = "(in USD Thousands)",
-#'   colors = c("#255E91", "#ED7D31")
-#' )
-#'
-#' my_monthly_chart
-#'
-#' # Example 3: Two-layered semi-annual trajectory
-#' df_semi_annual <- tibble::tibble(
-#'   year = c("2024-25", "2024-25", "2025-26", "2025-26"),
-#'   half = c("H1", "H2", "H1", "H2"),
-#'   `Revenue` = c(45.2, 48.7, 52.1, 55.4)
-#' )
-#'
-#' my_semi_chart <- viz_echarts_time_series(
-#'   data = df_semi_annual,
-#'   single_layered = FALSE,
-#'   year_col = "year",
-#'   period_col = "half",
-#'   annual_col_name = NULL,
-#'   halyearly_col_name = NULL,
-#'   title_text = "Semi-Annual Revenue Growth",
-#'   subtitle_text = "(in USD Millions)",
-#'   colors = c("#70AD47")
-#' )
-#'
-#' my_semi_chart
-#' }
 viz_echarts_time_series <- function(
     data,
     single_layered = FALSE,
@@ -144,12 +70,17 @@ viz_echarts_time_series <- function(
     add_vertical_scrollbar = FALSE,
     add_horizontal_scrollbar = TRUE,
     add_data_label = FALSE,
-    colors_auto_scale_up = TRUE
+    colors_auto_scale_up = TRUE,
+    chart_type = c("line", "bar"),
+    is_combo_chart = FALSE,
+    combo_chart_types = NULL
 ) {
 
   # ---------------------------------------------------------
-  # 0. Input Validation & Legend Mapping Setup
+  # 0. Input Validation, Series Mapping & Combo Type Setup
   # ---------------------------------------------------------
+  chart_type <- match.arg(chart_type)
+
   if (isTRUE(single_layered)) {
     if (!single_layer_col %in% names(data)) {
       stop(sprintf("`data` must contain column '%s' when single_layered = TRUE.", single_layer_col))
@@ -162,15 +93,71 @@ viz_echarts_time_series <- function(
     time_col <- ".composite_time"
   }
 
-  # Default fallback: map unassigned numeric series to solid lines (type1)
+  # Default fallback: map unassigned numeric series to type1
   if (is.null(legend_type_to_col_map) || length(legend_type_to_col_map) == 0) {
     ignore_cols <- c(single_layer_col, year_col, period_col, time_col, annual_col_name, halyearly_col_name)
     all_series_cols <- setdiff(names(data), ignore_cols[!is.na(ignore_cols)])
     legend_type_to_col_map <- list(type1 = all_series_cols)
+  } else {
+    all_series_cols <- unique(unlist(legend_type_to_col_map, use.names = FALSE))
+    all_series_cols <- intersect(all_series_cols, names(data))
   }
 
-  # color tune up to required number
-  if(colors_auto_scale_up && length(all_series_cols)>length(colors)){
+  if (length(all_series_cols) < 1L) {
+    stop("`data` has no plotted series columns.")
+  }
+
+  # Resolve per-series chart type (matching viz_excel_chart_layered_axis)
+  if (isTRUE(is_combo_chart)) {
+    if (is.null(combo_chart_types)) {
+      stop("`combo_chart_types` is required when `is_combo_chart = TRUE`.")
+    }
+    if (is.data.frame(combo_chart_types)) {
+      if (ncol(combo_chart_types) < 2L) {
+        stop("`combo_chart_types` data frame needs series names in column 1 and chart types in column 2.")
+      }
+      map_names <- as.character(combo_chart_types[[1L]])
+      if (anyDuplicated(map_names) || !all(all_series_cols %in% map_names)) {
+        stop("`combo_chart_types` must uniquely map every plotted series by name.")
+      }
+      raw_types <- as.character(combo_chart_types[[2L]][match(all_series_cols, map_names)])
+    } else {
+      if (length(combo_chart_types) != length(all_series_cols)) {
+        stop("`combo_chart_types` must have one type per plotted series.")
+      }
+      raw_types <- as.character(combo_chart_types)
+      if (!is.null(names(combo_chart_types))) {
+        if (!all(all_series_cols %in% names(combo_chart_types))) {
+          stop("Named `combo_chart_types` must include every plotted series.")
+        }
+        raw_types <- raw_types[match(all_series_cols, names(combo_chart_types))]
+      }
+    }
+    type_key <- tolower(gsub("[[:space:]_-]+", " ", trimws(raw_types)))
+    type_map <- c(
+      "line" = "line",
+      "clustered column" = "bar",
+      "clustered bar" = "bar",
+      "bar" = "bar",
+      "column" = "bar",
+      "stacked column" = "stacked bar",
+      "stacked bar" = "stacked bar",
+      "100% stacked column" = "100% stacked bar",
+      "100% stacked bar" = "100% stacked bar"
+    )
+    series_type_map <- stats::setNames(unname(type_map[type_key]), all_series_cols)
+    if (anyNA(series_type_map)) {
+      stop("Use Line, Clustered Column, Stacked Column, or 100% Stacked Column for combo chart types.")
+    }
+  } else {
+    series_type_map <- stats::setNames(rep(chart_type, length(all_series_cols)), all_series_cols)
+  }
+
+  has_bars <- any(series_type_map != "line")
+  pct_bar_cols <- names(series_type_map)[series_type_map == "100% stacked bar"]
+
+  # Color tune-up to required number of series
+  if (isTRUE(colors_auto_scale_up) && length(all_series_cols) > length(colors)) {
     colors <- grDevices::colorRampPalette(colors)(length(all_series_cols))
   }
 
@@ -208,23 +195,37 @@ viz_echarts_time_series <- function(
     plot_df$.time <- plot_df[[time_col]]
   }
 
+  # Row-wise normalization for 100% Stacked Column series
+  if (length(pct_bar_cols) > 0L) {
+    pct_mat <- as.matrix(plot_df[, pct_bar_cols, drop = FALSE])
+    row_totals <- rowSums(abs(pct_mat), na.rm = TRUE)
+    row_totals[row_totals == 0] <- NA_real_
+    pct_norm <- round((pct_mat / row_totals) * 100, 2)
+    for (k in seq_along(pct_bar_cols)) {
+      plot_df[[pct_bar_cols[k]]] <- pct_norm[, k]
+    }
+  }
+
   # ---------------------------------------------------------
-  # 2. Series Bridging Logic
+  # 2. Series Bridging Logic (line series only)
   # ---------------------------------------------------------
   last_obs_idx <- -1
   if (!is.null(legend_type_to_col_map$type1) && length(legend_type_to_col_map$type1) > 0) {
     ref_col <- legend_type_to_col_map$type1[1]
-    if (ref_col %in% names(plot_df)) {
-      last_obs_idx <- max(which(!is.na(plot_df[[ref_col]])))
+    if (ref_col %in% names(plot_df) && series_type_map[[ref_col]] == "line") {
+      non_na_idx <- which(!is.na(plot_df[[ref_col]]))
+      if (length(non_na_idx) > 0L) {
+        last_obs_idx <- max(non_na_idx)
 
-      if (is.finite(last_obs_idx) && !is.null(legend_type_to_col_map$type2)) {
-        for (proj_col in legend_type_to_col_map$type2) {
-          if (proj_col %in% names(plot_df)) {
-            plot_df[[proj_col]] <- replace(
-              plot_df[[proj_col]],
-              last_obs_idx,
-              plot_df[[ref_col]][last_obs_idx]
-            )
+        if (is.finite(last_obs_idx) && !is.null(legend_type_to_col_map$type2)) {
+          for (proj_col in legend_type_to_col_map$type2) {
+            if (proj_col %in% names(plot_df) && series_type_map[[proj_col]] == "line") {
+              plot_df[[proj_col]] <- replace(
+                plot_df[[proj_col]],
+                last_obs_idx,
+                plot_df[[ref_col]][last_obs_idx]
+              )
+            }
           }
         }
       }
@@ -235,86 +236,149 @@ viz_echarts_time_series <- function(
   # 3. Dynamic Tooltip Configuration
   # ---------------------------------------------------------
   label_fmt <- htmlwidgets::JS(sprintf("function(p) {
-    return (p.dataIndex === %d ? '{startBox|' : '{usualBox|') + p.value[1] + '}';
+    var v = Array.isArray(p.value) ? p.value[1] : p.value;
+    return (p.dataIndex === %d ? '{startBox|' : '{usualBox|') + v + '}';
   }", max(0, last_obs_idx - 1)))
 
   ann_label <- ifelse(!is.null(annual_col_name), annual_col_name, "")
   half_label <- ifelse(!is.null(halyearly_col_name), halyearly_col_name, "")
+  pct_js_arr <- if (length(pct_bar_cols) > 0L) {
+    paste0("[", paste(sprintf("'%s'", gsub("'", "\\\\'", pct_bar_cols)), collapse = ","), "]")
+  } else {
+    "[]"
+  }
 
   tooltip_fmt <- htmlwidgets::JS(sprintf("function(p) {
+    var pctCols = %s;
     var res = p[0].name + '<br/>';
     for (var i = 0; i < p.length; i++) {
-      if(p[i].value[1] != null && p[i].seriesName !== 'Phantom') {
-        if(p[i].seriesName === '%s') {
-          res += p[i].marker + '<b>Annual Growth Rate:</b> ' + p[i].value[1] + '%%<br/>';
+      var v = Array.isArray(p[i].value) ? p[i].value[1] : p[i].value;
+      if (v != null && v !== '' && !isNaN(v) && p[i].seriesName !== 'Phantom') {
+        if (p[i].seriesName === '%s') {
+          res += p[i].marker + '<b>Annual Growth Rate:</b> ' + v + '%%<br/>';
         } else if (p[i].seriesName === '%s') {
-          res += p[i].marker + '<b>Semi-Annual Growth Rate:</b> ' + p[i].value[1] + '%%<br/>';
+          res += p[i].marker + '<b>Semi-Annual Growth Rate:</b> ' + v + '%%<br/>';
         } else {
-          res += p[i].marker + p[i].seriesName + ': ' + p[i].value[1] + '<br/>';
+          var suffix = pctCols.indexOf(p[i].seriesName) !== -1 ? '%%' : '';
+          res += p[i].marker + p[i].seriesName + ': ' + v + suffix + '<br/>';
         }
       }
     }
     return res;
-  }", ann_label, half_label))
+  }", pct_js_arr, ann_label, half_label))
 
-  style_box <- function(c) list(borderColor = c, borderWidth = 1.5, backgroundColor = "white", padding = c(4,4), color = "black", fontSize = 12)
+  style_box <- function(c) list(borderColor = c, borderWidth = 1.5, backgroundColor = "white", padding = c(4, 4), color = "black", fontSize = 12)
   style_inv <- list(borderColor = "transparent", color = "transparent", fontSize = 0)
 
+  # Helper to add a series according to its resolved chart type & legend style
+  add_series_to_chart <- function(chart, col, col_color, style_group, lbl_pos = "bottom") {
+    stype <- series_type_map[[col]]
+    show_in_legend <- style_group != "no_legend"
+
+    if (stype == "line") {
+      l_type <- switch(style_group, type1 = "solid", type2 = "dashed", no_legend = "dotted")
+      l_width <- if (style_group == "no_legend") 2 else 3
+      sym_sz <- if (style_group == "no_legend") 6 else 8
+
+      lbl_cfg <- if (style_group == "type2") {
+        list(
+          show = add_data_label,
+          formatter = label_fmt,
+          position = lbl_pos,
+          rich = list(startBox = style_inv, usualBox = style_box(col_color))
+        )
+      } else if (style_group == "type1") {
+        list(show = add_data_label, position = "bottom", color = "black", fontWeight = "bold")
+      } else {
+        list(show = FALSE)
+      }
+
+      chart |>
+        echarts4r::e_line_(
+          serie = col,
+          name = col,
+          color = col_color,
+          legend = show_in_legend,
+          symbolSize = sym_sz,
+          z = 5,
+          lineStyle = list(width = l_width, type = l_type),
+          emphasis = list(focus = "series"),
+          label = lbl_cfg
+        )
+    } else {
+      stack_id <- if (stype == "stacked bar") {
+        "stacked_bar"
+      } else if (stype == "100% stacked bar") {
+        "pct_stacked_bar"
+      } else {
+        NULL
+      }
+
+      bar_lbl_pos <- if (is.null(stack_id)) "top" else "inside"
+      bar_lbl_cfg <- list(
+        show = add_data_label && show_in_legend,
+        position = bar_lbl_pos,
+        color = if (is.null(stack_id)) "black" else "white",
+        fontWeight = "bold"
+      )
+      if (stype == "100% stacked bar") {
+        bar_lbl_cfg$formatter <- "{c}%"
+      }
+
+      chart |>
+        echarts4r::e_bar_(
+          serie = col,
+          name = col,
+          stack = stack_id,
+          color = col_color,
+          legend = show_in_legend,
+          z = 2,
+          barMaxWidth = 40,
+          emphasis = list(focus = "series"),
+          label = bar_lbl_cfg
+        )
+    }
+  }
+
   # ---------------------------------------------------------
-  # 4. Base Chart Initialization & Legend Mapping
+  # 4. Base Chart Initialization & Series Rendering
   # ---------------------------------------------------------
   my_chart <- plot_df |>
     echarts4r::e_charts(.time)
 
   color_idx <- 1
 
-  # --- Solid Line Series ---
+  # --- Type 1 Series (Solid lines / standard bars) ---
   if (!is.null(legend_type_to_col_map$type1)) {
     for (col in legend_type_to_col_map$type1) {
       if (col %in% names(plot_df)) {
         col_color <- colors[((color_idx - 1) %% length(colors)) + 1]
-        my_chart <- my_chart |>
-          echarts4r::e_line_(
-            serie = col, name = col, color = col_color, symbolSize = 8,
-            lineStyle = list(width = 3, type = "solid"),
-            label = list(show = add_data_label, position = "bottom", color = "black", fontWeight = "bold")
-          )
+        my_chart <- add_series_to_chart(my_chart, col, col_color, "type1")
         color_idx <- color_idx + 1
       }
     }
   }
 
-  # --- Dashed Line Series with Boxed Labels ---
+  # --- Type 2 Series (Dashed lines with boxed labels / bars) ---
   if (!is.null(legend_type_to_col_map$type2)) {
     pos_toggle <- TRUE
     for (col in legend_type_to_col_map$type2) {
       if (col %in% names(plot_df)) {
         col_color <- colors[((color_idx - 1) %% length(colors)) + 1]
         lbl_pos <- ifelse(pos_toggle, "top", "bottom")
-
-        my_chart <- my_chart |>
-          echarts4r::e_line_(
-            serie = col, name = col, color = col_color, symbolSize = 8,
-            lineStyle = list(type = "dashed", width = 3),
-            label = list(show = add_data_label, formatter = label_fmt, position = lbl_pos,
-                         rich = list(startBox = style_inv, usualBox = style_box(col_color)))
-          )
+        my_chart <- add_series_to_chart(my_chart, col, col_color, "type2", lbl_pos = lbl_pos)
         color_idx <- color_idx + 1
         pos_toggle <- !pos_toggle
       }
     }
   }
 
-  # --- Dotted Line Series (No Legend) ---
+  # --- No-Legend Series ---
   if (!is.null(legend_type_to_col_map$no_legend)) {
     for (col in legend_type_to_col_map$no_legend) {
       if (col %in% names(plot_df)) {
         col_color <- colors[((color_idx - 1) %% length(colors)) + 1]
-        my_chart <- my_chart |>
-          echarts4r::e_line_(
-            serie = col, name = col, color = col_color, symbolSize = 6,
-            legend = FALSE, lineStyle = list(width = 2, type = "dotted")
-          )
+        my_chart <- add_series_to_chart(my_chart, col, col_color, "no_legend")
         color_idx <- color_idx + 1
       }
     }
@@ -325,7 +389,7 @@ viz_echarts_time_series <- function(
   # ---------------------------------------------------------
   if (!is.null(annual_col_name) && annual_col_name %in% names(plot_df) && any(!is.na(plot_df[[annual_col_name]]))) {
     my_chart <- my_chart |>
-      echarts4r::e_line_(serie = annual_col_name, name = annual_col_name, color = "#9B0056", symbol = "none", lineStyle = list(opacity = 0))
+      echarts4r::e_line_(serie = annual_col_name, name = annual_col_name, color = "#9B0056", symbol = "none", z = 6, lineStyle = list(opacity = 0))
 
     if (isTRUE(single_layered)) {
       annual_segments <- plot_df |>
@@ -348,7 +412,7 @@ viz_echarts_time_series <- function(
         )
     }
 
-    annual_mark_lines_data <- lapply(1:nrow(annual_segments), function(i) {
+    annual_mark_lines_data <- lapply(seq_len(nrow(annual_segments)), function(i) {
       list(
         list(xAxis = annual_segments$start_period[i], yAxis = annual_segments$y_val[i]),
         list(xAxis = annual_segments$end_period[i], yAxis = annual_segments$y_val[i])
@@ -374,7 +438,7 @@ viz_echarts_time_series <- function(
   # ---------------------------------------------------------
   if (!is.null(halyearly_col_name) && halyearly_col_name %in% names(plot_df) && any(!is.na(plot_df[[halyearly_col_name]]))) {
     my_chart <- my_chart |>
-      echarts4r::e_line_(serie = halyearly_col_name, name = halyearly_col_name, color = "#D66011", symbol = "none", lineStyle = list(opacity = 0))
+      echarts4r::e_line_(serie = halyearly_col_name, name = halyearly_col_name, color = "#D66011", symbol = "none", z = 6, lineStyle = list(opacity = 0))
 
     if (isTRUE(single_layered)) {
       half_segments <- plot_df |>
@@ -401,7 +465,7 @@ viz_echarts_time_series <- function(
         )
     }
 
-    half_mark_lines_data <- lapply(1:nrow(half_segments), function(i) {
+    half_mark_lines_data <- lapply(seq_len(nrow(half_segments)), function(i) {
       list(
         list(xAxis = half_segments$start_period[i], yAxis = half_segments$y_val[i]),
         list(xAxis = half_segments$end_period[i], yAxis = half_segments$y_val[i])
@@ -422,52 +486,55 @@ viz_echarts_time_series <- function(
     }
   }
 
-
   # ---------------------------------------------------------
   # 6A. Layout, Formatting, and Axis Configuration
   # ---------------------------------------------------------
-
-  # Determine exactly what text elements are present
   has_main <- !is.null(title_text) && title_text != ""
   has_sub  <- !is.null(subtitle_text) && subtitle_text != ""
 
-  # Set dynamic top margins based on 3 distinct states
   if (has_main && has_sub) {
-    legend_top <- "10%" # Adjusted slightly up since we shrunk itemGap
+    legend_top <- "10%"
     grid_top   <- "20%"
   } else if (has_main || has_sub) {
-    legend_top <- "8%"  # Medium margin if only title OR subtitle exists
+    legend_top <- "8%"
     grid_top   <- "18%"
   } else {
-    legend_top <- "2%"  # Minimum margin if completely empty
+    legend_top <- "2%"
     grid_top   <- "12%"
   }
 
-  # Conditionally add titles if they are provided
   if (has_main || has_sub) {
     my_chart <- my_chart |>
       echarts4r::e_title(
         text = if (has_main) title_text else "",
         subtext = if (has_sub) subtitle_text else "",
         left = "center",
-        itemGap = 4, # <-- This reduces the gap between title and subtitle
+        itemGap = 4,
         textStyle = list(fontWeight = "bold", fontSize = 16),
         subtextStyle = list(color = "black", fontWeight = "normal", fontStyle = "italic", fontSize = 14)
       )
   }
 
-  my_chart <- my_chart |>
-    echarts4r::e_legend(top = legend_top, itemWidth = 30) |>
-    echarts4r::e_grid(top = grid_top, bottom = "15%") |>
-    echarts4r::e_tooltip(trigger = "axis", formatter = tooltip_fmt)
+  legend_scroll <- if (length(all_series_cols) > 5L) "scroll" else "plain"
 
+  my_chart <- my_chart |>
+    echarts4r::e_legend(top = legend_top, itemWidth = 25, type = legend_scroll) |>
+    echarts4r::e_grid(top = grid_top, bottom = "15%") |>
+    echarts4r::e_tooltip(
+      trigger = "axis",
+      axisPointer = list(type = if (has_bars) "shadow" else "line"),
+      formatter = tooltip_fmt
+    )
+
+  y_axis_args <- list(splitLine = list(show = FALSE))
   if (!is.null(ylim) && length(ylim) == 2) {
-    my_chart <- my_chart |>
-      echarts4r::e_y_axis(min = ylim[1], max = ylim[2], splitLine = list(show = FALSE))
-  } else {
-    my_chart <- my_chart |>
-      echarts4r::e_y_axis(splitLine = list(show = FALSE))
+    y_axis_args$min <- ylim[1]
+    y_axis_args$max <- ylim[2]
   }
+  if (length(pct_bar_cols) == length(all_series_cols)) {
+    y_axis_args$axisLabel <- list(formatter = "{value}%")
+  }
+  my_chart <- do.call(echarts4r::e_y_axis, c(list(e = my_chart), y_axis_args))
 
   if (isTRUE(single_layered)) {
     my_chart$x$opts$xAxis <- list(
@@ -556,5 +623,3 @@ viz_echarts_time_series <- function(
 
   return(my_chart)
 }
-
-
