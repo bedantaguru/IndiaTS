@@ -11,10 +11,76 @@ viz_unified <- function(
     asterisk_data_till = 0,
     asterisk_data_time_points =  NULL,
     title = NULL, subtitle = NULL,
+    # Special chart types like headline split charts (more chart type can be added later)
+    stylised_chart = FALSE,
+    # Whether to determine automatically based on data itself to do which kind of special stylised chart can be done
+    auto_stylised_chart = TRUE,
+    # Which type of stylised_chart to plot. As of now headline_split contribution chart is there but there can be different types.
+    stylised_chart_type = c("headline_split"),
     ...){
 
   type <- match.arg(type)
+  stylised_chart_type <- match.arg(stylised_chart_type)
   second_layer_monthly <- match.arg(second_layer_monthly)
+
+  # Section for stylised chart
+  if(auto_stylised_chart){
+    #  Check for headline split charts
+    chk <- tdf_conformity_with_headline_split(td)
+    if(chk$check){
+      if(!stylised_chart) {
+        message("Note: `stylised_chart` is automatically set to TRUE as a `headline_split` structure is detected in the supplied input. If this is not intended, set `auto_stylised_chart = FALSE` to disable automatic detection.")
+        stylised_chart <- TRUE
+      }
+      stylised_chart_type <- "headline_split"
+    }
+  }
+
+  # Chart ornamentation for stylised charts
+  required_args_for_stylised_chart <- c("is_combo_chart", "combo_chart_types")
+
+  is_combo_chart_THIS <- list(...)[["is_combo_chart"]]
+  combo_chart_types_THIS <- list(...)[["combo_chart_types"]]
+
+
+  if(is.null(is_combo_chart_THIS)) is_combo_chart_THIS <- FALSE
+  if(is.null(combo_chart_types_THIS)) combo_chart_types_THIS <- NULL
+  # Check whether arguments reserved for internal chart configuration are passed through ...
+  if (stylised_chart) {
+    conflicting_args <- intersect(required_args_for_stylised_chart, names(list(...)))
+
+    if (length(conflicting_args) > 0) {
+      warning(
+        sprintf(
+          "The following arguments are ignored when `stylised_chart = TRUE`: %s. Chart ornamentation is handled internally for stylised charts.",
+          paste(sprintf("`%s`", conflicting_args), collapse = ", ")
+        ),
+        call. = FALSE
+      )
+    }
+
+    # SET required_args_for_stylised_chart
+
+    is_combo_chart_THIS <- TRUE
+
+    hsplit <- tdf_conformity_with_headline_split(td)
+    cns <- colnames(td)
+    vns <- cns |> setdiff("time")
+
+    if(hsplit$check){
+
+      combo_chart_types_THIS <- rep("Stacked Column", length(vns))
+
+      combo_chart_types_THIS[which(vns==hsplit$indicator_name)] <- "Line"
+
+    } else {
+      # Treat 1st variable as head in case no split auto detected
+
+      combo_chart_types_THIS <- c("Line", rep("Stacked Column", length(vns)-1))
+    }
+
+  }
+
 
   if(type == "excel" && missing(xl_file)){
     stop(
@@ -115,6 +181,9 @@ viz_unified <- function(
           single_layered = FALSE,
           year_col = "year", period_col = "prd",
           title_text = title, subtitle_text = subtitle,
+          # stylised_chart
+          is_combo_chart = is_combo_chart_THIS,
+          combo_chart_types = combo_chart_types_THIS,
           ...)
       )
     }
@@ -126,6 +195,9 @@ viz_unified <- function(
           single_layered = FALSE,
           year_col = "year", period_col = "prd",
           title = title, subtitle = subtitle,
+          # stylised_chart
+          is_combo_chart = is_combo_chart_THIS,
+          combo_chart_types = combo_chart_types_THIS,
           ...)
       )
     }
@@ -158,6 +230,9 @@ viz_unified <- function(
           single_layered = TRUE,
           single_layer_col = "time",
           title_text = title, subtitle_text = subtitle,
+          # stylised_chart
+          is_combo_chart = is_combo_chart_THIS,
+          combo_chart_types = combo_chart_types_THIS,
           ...)
       )
     }
@@ -169,6 +244,9 @@ viz_unified <- function(
           single_layered = TRUE,
           single_layer_col = "time",
           title = title, subtitle = subtitle,
+          # stylised_chart
+          is_combo_chart = is_combo_chart_THIS,
+          combo_chart_types = combo_chart_types_THIS,
           ...)
       )
     }
