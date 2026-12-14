@@ -16,12 +16,13 @@ viz_echarts_time_series(
   ylim = NULL,
   title_text = NULL,
   subtitle_text = NULL,
-  colors = c("#4472C4", "#00B050", "red", "#E69F00", "#56B4E9"),
+  colors = NULL,
   add_zoom = FALSE,
   add_vertical_scrollbar = FALSE,
   add_horizontal_scrollbar = TRUE,
   add_data_label = FALSE,
   colors_auto_scale_up = TRUE,
+  default_palette_option = 1L,
   chart_type = c("line", "bar"),
   is_combo_chart = FALSE,
   combo_chart_types = NULL
@@ -63,7 +64,9 @@ for half-yearly reference lines (rendered as dotted markLines).}
 \item{subtitle_text}{Character string or \code{NULL}. Chart subtitle. Defaults to
 \code{NULL}.}
 
-\item{colors}{Character vector of hex colors for the series palette.}
+\item{colors}{Optional character vector of hex or named R colors for the
+series palette. Defaults to \code{NULL} (uses built-in palette selected by
+\code{default_palette_option}).}
 
 \item{add_zoom}{Logical. Whether to enable the top-right toolbox zoom and
 reset icons. Defaults to \code{FALSE}.}
@@ -79,6 +82,9 @@ Defaults to \code{FALSE}.}
 
 \item{colors_auto_scale_up}{Logical. Whether to interpolate \code{colors} when
 there are more series than colors. Defaults to \code{TRUE}.}
+
+\item{default_palette_option}{Integer (\code{1L} or \code{2L}). Built-in default
+palette used when \code{colors = NULL}. Defaults to \code{1L}.}
 
 \item{chart_type}{Character; the default chart style when
 \code{is_combo_chart = FALSE}: \code{"line"} (default) or \code{"bar"} (clustered column).}

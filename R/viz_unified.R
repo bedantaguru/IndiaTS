@@ -255,3 +255,40 @@ viz_unified <- function(
 }
 
 
+
+
+viz_resolve_colors <- function(
+    n,
+    colors = NULL,
+    auto_scale_up = TRUE,
+    with_hash = TRUE,
+    default_palette_option = 1L
+) {
+  if (!default_palette_option %in% c(1L, 2L)) {
+    stop("`default_palette_option` must be 1 or 2.", call. = FALSE)
+  }
+
+  default_palette <- if (default_palette_option == 1L) {
+    c(
+      "#4472C4", "#C00000", "#ED7D31", "#70AD47", "#7030A0",
+      "#FFC000", "#255E91", "#9E480E", "#636363", "#997300"
+    )
+  } else {
+    c("#4472C4", "#00B050", "red", "#E69F00", "#56B4E9")
+  }
+
+  base_cols <- if (is.null(colors) || length(colors) == 0L) default_palette else colors
+
+  # Normalize bare 6-digit hex and R named colors (e.g. "red") to #RRGGBB
+  base_cols <- ifelse(grepl("^[0-9A-Fa-f]{6}$", base_cols), paste0("#", base_cols), base_cols)
+  rgb_mat <- grDevices::col2rgb(base_cols)
+  hex_cols <- grDevices::rgb(rgb_mat[1, ], rgb_mat[2, ], rgb_mat[3, ], maxColorValue = 255)
+
+  out <- if (isTRUE(auto_scale_up) && n > length(hex_cols)) {
+    grDevices::colorRampPalette(hex_cols)(n)
+  } else {
+    hex_cols[((seq_len(n) - 1L) %% length(hex_cols)) + 1L]
+  }
+
+  if (with_hash) toupper(out) else toupper(sub("^#", "", out))
+}

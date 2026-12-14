@@ -30,7 +30,9 @@
 #'   `NULL`.
 #' @param subtitle_text Character string or `NULL`. Chart subtitle. Defaults to
 #'   `NULL`.
-#' @param colors Character vector of hex colors for the series palette.
+#' @param colors Optional character vector of hex or named R colors for the
+#'   series palette. Defaults to `NULL` (uses built-in palette selected by
+#'   `default_palette_option`).
 #' @param add_zoom Logical. Whether to enable the top-right toolbox zoom and
 #'   reset icons. Defaults to `FALSE`.
 #' @param add_vertical_scrollbar Logical. Whether to show the vertical Y-axis
@@ -41,6 +43,8 @@
 #'   Defaults to `FALSE`.
 #' @param colors_auto_scale_up Logical. Whether to interpolate `colors` when
 #'   there are more series than colors. Defaults to `TRUE`.
+#' @param default_palette_option Integer (`1L` or `2L`). Built-in default
+#'   palette used when `colors = NULL`. Defaults to `1L`.
 #' @param chart_type Character; the default chart style when
 #'   `is_combo_chart = FALSE`: `"line"` (default) or `"bar"` (clustered column).
 #' @param is_combo_chart Logical; when `TRUE`, `combo_chart_types` sets the
@@ -65,12 +69,13 @@ viz_echarts_time_series <- function(
     ylim = NULL,
     title_text = NULL,
     subtitle_text = NULL,
-    colors = c("#4472C4", "#00B050", "red", "#E69F00", "#56B4E9"),
+    colors = NULL,
     add_zoom = FALSE,
     add_vertical_scrollbar = FALSE,
     add_horizontal_scrollbar = TRUE,
     add_data_label = FALSE,
     colors_auto_scale_up = TRUE,
+    default_palette_option = 1L,
     chart_type = c("line", "bar"),
     is_combo_chart = FALSE,
     combo_chart_types = NULL
@@ -156,10 +161,14 @@ viz_echarts_time_series <- function(
   has_bars <- any(series_type_map != "line")
   pct_bar_cols <- names(series_type_map)[series_type_map == "100% stacked bar"]
 
-  # Color tune-up to required number of series
-  if (isTRUE(colors_auto_scale_up) && length(all_series_cols) > length(colors)) {
-    colors <- grDevices::colorRampPalette(colors)(length(all_series_cols))
-  }
+  # Resolve series colors via shared helper
+  colors <- viz_resolve_colors(
+    n = length(all_series_cols),
+    colors = colors,
+    auto_scale_up = colors_auto_scale_up,
+    with_hash = TRUE,
+    default_palette_option = default_palette_option
+  )
 
   # ---------------------------------------------------------
   # 1. Grid Construction & Chronological Alignment

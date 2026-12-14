@@ -13,6 +13,8 @@ viz_excel_chart_layered_axis(
   year_col = "year",
   period_col = "period",
   colors = NULL,
+  colors_auto_scale_up = TRUE,
+  default_palette_option = 1L,
   ymin = NULL,
   ymax = NULL,
   digits = 1L,
@@ -52,10 +54,17 @@ to disable either or both.}
 \item{year_col, period_col}{Names of the outer (year) and inner (period) axis
 columns. Looked up by name; the function errors if they are absent.}
 
-\item{colors}{Optional character vector of series colours (\code{"4472C4"} or
-\code{"#4472C4"}), recycled to the number of series. Defaults to a built-in
-palette. Each series colour is reused in its line/bar, its end-point label
-and its average-box bullet.}
+\item{colors}{Optional character vector of series colours (\code{"4472C4"},
+\code{"#4472C4"}, or named R colors). Defaults to \code{NULL} (uses built-in palette
+selected by \code{default_palette_option}). Each series colour is reused in its
+line/bar, its end-point label and its average-box bullet.}
+
+\item{colors_auto_scale_up}{Logical; if \code{TRUE} (default), interpolates
+\code{colors} via \code{grDevices::colorRampPalette()} when there are more series
+than colors; if \code{FALSE}, recycles colors.}
+
+\item{default_palette_option}{Integer (\code{1L} or \code{2L}). Built-in default
+palette used when \code{colors = NULL}. Defaults to \code{1L}.}
 
 \item{ymin, ymax}{Value-axis limits. If \code{NULL} they are inferred from the data
 as rounded "nice" bounds.}

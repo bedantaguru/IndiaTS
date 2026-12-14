@@ -30,10 +30,15 @@
 #' @param sheet Worksheet name.
 #' @param year_col,period_col Names of the outer (year) and inner (period) axis
 #'   columns. Looked up by name; the function errors if they are absent.
-#' @param colors Optional character vector of series colours (`"4472C4"` or
-#'   `"#4472C4"`), recycled to the number of series. Defaults to a built-in
-#'   palette. Each series colour is reused in its line/bar, its end-point label
-#'   and its average-box bullet.
+#' @param colors Optional character vector of series colours (`"4472C4"`,
+#'   `"#4472C4"`, or named R colors). Defaults to `NULL` (uses built-in palette
+#'   selected by `default_palette_option`). Each series colour is reused in its
+#'   line/bar, its end-point label and its average-box bullet.
+#' @param colors_auto_scale_up Logical; if `TRUE` (default), interpolates
+#'   `colors` via `grDevices::colorRampPalette()` when there are more series
+#'   than colors; if `FALSE`, recycles colors.
+#' @param default_palette_option Integer (`1L` or `2L`). Built-in default
+#'   palette used when `colors = NULL`. Defaults to `1L`.
 #' @param ymin,ymax Value-axis limits. If `NULL` they are inferred from the data
 #'   as rounded "nice" bounds.
 #' @param digits Number of decimals. Values are rounded to `digits`, and both
@@ -111,6 +116,8 @@ viz_excel_chart_layered_axis <- function(
     year_col          = "year",
     period_col        = "period",
     colors            = NULL,
+    colors_auto_scale_up = TRUE,
+    default_palette_option = 1L,
     ymin              = NULL,
     ymax              = NULL,
     digits            = 1L,
@@ -213,11 +220,13 @@ viz_excel_chart_layered_axis <- function(
   }
 
   ## ---- colours, number format, incomplete flags --------------------------
-  palette <- c("4472C4","C00000","ED7D31","70AD47","7030A0",
-               "FFC000","255E91","9E480E","636363","997300")
-  cols <- if (is.null(colors)) palette[((seq_len(ns) - 1L) %% length(palette)) + 1L]
-  else rep(colors, length.out = ns)
-  cols <- toupper(sub("^#", "", cols))
+  cols <- viz_resolve_colors(
+    n = ns,
+    colors = colors,
+    auto_scale_up = colors_auto_scale_up,
+    with_hash = FALSE,
+    default_palette_option = default_palette_option
+  )
   fmt  <- if (digits > 0L) paste0("0.", strrep("0", digits)) else "0"
 
   inc     <- which(startsWith(tm, "*")) - 1L      # 0-based

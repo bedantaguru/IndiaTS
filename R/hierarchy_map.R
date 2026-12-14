@@ -592,7 +592,7 @@ hmap_get_stats <- function(hmap){
 # Here disaggregation_group and disaggregation_layers are same thing, just
 # different naming. We can use either of them.
 # Returns a char-vector or single character
-hmap_which_disaggregation_group <- function(meta_names, hmap, return_covs = FALSE){
+hmap_which_disaggregation_group <- function(meta_names, hmap, return_covs = FALSE, return_covs_df = FALSE){
   if(NROW(hmap)==0){
     return(NA_character_)
   }
@@ -628,6 +628,11 @@ hmap_which_disaggregation_group <- function(meta_names, hmap, return_covs = FALS
     return(NA_character_)
   }
   if(return_covs) return(hmvec[hmvec>0])
+
+  if(return_covs_df) return(
+    hm_df |>
+      dplyr::filter(n_match==max(n_match))
+  )
 
   # This is old logic; which(hmvec==max(hmvec)) %>% names
   # It may be flawed if same number of match found in multiple dgs

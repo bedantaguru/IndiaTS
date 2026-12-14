@@ -60,8 +60,29 @@ as_tdf_long.tdf <- function(.data, .hmap = NULL, value_col_name = "level", ...){
 
   if(is.data.frame(.hmap) && !is.null(.hmap)){
     d2 <- d1 |> dplyr::distinct(meta.name)
-    d2$meta.disaggregation_group <-  d2$meta.name |>
-      purrr::map_chr(~hmap_which_disaggregation_group(.x, hmap = .hmap))
+    d2$meta.disaggregation_group <- NA_character_
+
+    all_names_in_hmap <- unique(as.character(as.matrix(.hmap)))
+
+    extra_names <- setdiff(d2$meta.name, all_names_in_hmap)
+    if (length(extra_names) > 0) {
+      stop(
+        "There are extra names apart from those present in hmap: ",
+        paste(extra_names, collapse = ", "),
+        call. = FALSE
+      )
+    }
+
+    # Sequential name assignment
+
+    while(anyNA(d2$meta.disaggregation_group)){
+
+      dgn <- d2$meta.name[is.na(d2$meta.disaggregation_group)] |>
+        hmap_which_disaggregation_group(hmap = .hmap)
+
+      d2$meta.disaggregation_group[d2$meta.name %in% .hmap[[dgn]]] <- dgn
+
+    }
 
     if(any(is.na(d2$meta.disaggregation_group))){
       stop("At least a name not mapped to a disaggregation group!", call. = FALSE)

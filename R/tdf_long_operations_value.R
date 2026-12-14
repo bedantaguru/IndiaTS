@@ -257,7 +257,7 @@ metric_registry <- list(
   contribution_growth_rate_pct = new_metric(
     label = "Relative Growth Contribution (%)", category = "Contribution", output = ".value.contribution_growth_rate_pct", depends = "contribution_growth_rate", requires = "parent",
     compute_fn = function(dat, ctx) {
-      group_cols <- c("time", ctx$id_cols, "meta.parent", "meta.parent_disaggregation_group")
+      group_cols <- c("time", setdiff(ctx$id_cols, "meta.name"), "meta.parent", "meta.parent_disaggregation_group")
       dat %>%
         dplyr::group_by(dplyr::across(dplyr::all_of(group_cols))) %>%
         dplyr::mutate(.value.contribution_growth_rate_pct = safe_pct(.value.contribution_growth_rate)) %>%
@@ -268,7 +268,7 @@ metric_registry <- list(
   contribution_momentum_pct = new_metric(
     label = "Relative Momentum Contribution (%)", category = "Contribution", output = ".value.contribution_momentum_pct", depends = "contribution_momentum", requires = "parent",
     compute_fn = function(dat, ctx) {
-      group_cols <- c("time", ctx$id_cols, "meta.parent", "meta.parent_disaggregation_group")
+      group_cols <- c("time", setdiff(ctx$id_cols, "meta.name"), "meta.parent", "meta.parent_disaggregation_group")
       dat %>%
         dplyr::group_by(dplyr::across(dplyr::all_of(group_cols))) %>%
         dplyr::mutate(.value.contribution_momentum_pct = safe_pct(.value.contribution_momentum)) %>%
